@@ -1044,9 +1044,9 @@ def test_s9_C_dedup_net_counts_each_etf_stock_once_per_industry():
     assert co["甲"]["m"] == {"net": -5.0} and co["甲"]["via"] == ["甲卯"]                                # 範圍＝該側入選次產業，不是整個產業
     for blk, n_skip in ((o, 1), (o["out"], 0)):
         s = src(blk, "sectors", "C")
-        assert s["metrics"] == [{"k": "net", "label": "去重後合計", "unit": "億", "digits": 2, "signed": True, "tip": "入選次產業合計；同一筆 ETF×個股只計一次"}]
+        assert s["metrics"] == [{"k": "net", "label": "入選次產業合計", "unit": "億", "digits": 2, "signed": True, "tip": "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額"}]
         assert all("rank" not in it for it in s["items"]) and "rank_label" not in s          # 仍不帶名次
-        assert s["via_note"] == bo.VIA_NOTE_C_NET and "去重後" in s["via_note"] and s.get("net_skipped") == (n_skip or None)
+        assert s["via_note"] == bo.VIA_NOTE_C_NET and "已去重，只含入選次產業" in s["via_note"] and s.get("net_skipped") == (n_skip or None)
     # 突變守門：不去重／正負號反／單位差千倍／把落後 ETF 也算進來，值都不同
     for bad in (15.61, -9.2, 9200.0, 0.0092, 9999.2):
         assert c["甲"]["m"]["net"] != bad

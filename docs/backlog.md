@@ -12,6 +12,13 @@
 - 390 寬、字級 130%、流入側的收合首屏可見列數由 4 變 3（其餘組合不變）。
 - 上線後回查：合併後第一次排程產出的 `data/overview/latest.json` 是否帶第一批的 `metrics`／`m`／`px` 與第二批的 `streak`／`streak_from`／C 的 `m.net`／`rank_label`，且 `streak` 與每日快照相符；線上頁面 375 寬截圖。
 - 上游現象（未查因）：2026-11-27 `aetf/diff.json` 中 00406A 的 8046、3037 兩筆 `zh`／`val` 為 `null`，去重後合計未計入這兩筆（`net_skipped`）。
+- 驗收（對 f7e1f07）非阻擋項，未修：
+  - `net_skipped`（合計未計入的筆數）只在收合說明揭露，列上看不到。
+  - `streak` 達到快照起點（`streak_from`）時實為「至少 N 日」，畫面仍寫「連續 N 日」。
+  - 交易日清單有洞時 `streak` 可能偏多（2026-07-10 不在清單也不在休市行事曆，原因未查）。
+  - 流出側 a′ 的短名「外資投信同步賣超 Top30」與名次短語「同步賣超第 N／26」重複，且「Top30」與母數 26 並列。
+  - 前端測試：`esc(e.dnote)`／`esc(from)` 拿掉不會紅（兩者都先過日期格式檢查，但沒有突變守門）。
+  - 後端測試 `test_s9_C_dedup_net_counts_each_etf_stock_once_per_industry` 裡 `assert net != bad` 的迴圈沒有鑑別力（前面已斷言等於 9.2）。
 
 ## 上線後尚未回查
 - 市場總覽資金流出側：排程產出的 `data/overview/latest.json` 是否帶 `out`、內容是否合理（PR #40，2026-11-13 上線）。

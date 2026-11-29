@@ -476,6 +476,7 @@ ok("§8 repo 內實際資料檔：每一列顯示的來源＝該列 hits、數�
       for (const e of r.entries){
         const s = srcBy[e.id], it = s.items.find(x => x.key === r.key);
         assert.ok(it, e.id + " " + r.key); assert.equal(e.rank, it.rank === undefined ? null : it.rank);
+        if (e.id === "C" && Object.keys(it.viam || {}).length === 1){ assert.equal(e.vals.length, 0); assert.equal(it.m.net, it.viam[it.via[0]]); continue; }   // 只有一個入選次產業：合計不另列
         assert.equal(e.vals.length, s.metrics.length);
         s.metrics.forEach((mt, k) => {
           const v = it.m[mt.k];
@@ -571,7 +572,7 @@ ok("§8 讀碼：說明預設收合（常駐只留標示句、切換、基準日
   assert.equal(r.split("ovSrcHtml(").length - 1, 2); assert.ok(r.slice(iDet).indexOf("ovSrcHtml(") < r.slice(iDet).indexOf("ovTableHtml("));
   assert.ok(r.includes("ovSkipLines(sd.sectors).concat(ovSkipLines(sd.stocks))") && r.includes("skip.map(t => `<div>${esc(t)}</div>`)"));
   assert.ok(r.includes("基準日 ${esc(ovDate(j.date) || \"—\")}"));
-  assert.ok(r.includes("這些數值僅供對照，<b>不影響排序</b>") && r.includes("各來源清單") && !sec.includes("各來源前幾名") && r.includes("「去重後合計」＝入選次產業內每筆 ETF×個股只計一次的合計，不列名次") && r.includes("有名次者依名次，其餘依數值 · 不計分"));
+  assert.ok(r.includes("這些數值僅供對照，<b>不影響排序</b>") && r.includes("各來源清單") && !sec.includes("各來源前幾名") && r.includes("不代表整個產業的主動淨額；只有一個入選次產業時與其金額相同、不另列；不列名次") && r.includes("有名次者依名次，其餘依數值 · 不計分"));
   assert.ok(r.indexOf("ovTableHtml(sd.stocks, true)") < r.indexOf("ovTopsHtml(sd.sectors, false") && r.indexOf("ovTopsHtml(sd.stocks, true") < r.indexOf("ovHoldHtml(j)"));
   assert.ok(renderSrc.includes('${OV_OPEN[id] ? " open" : ""}'), "<details> 預設不帶 open");
   const tg = sec.slice(sec.indexOf('document.addEventListener("toggle"'), sec.indexOf("// 兩側切換（document 級委派"));
@@ -593,7 +594,7 @@ const S9 = () => {
   const g = S8();
   const [A, B, C, , E] = g.sectors.sources, [a, d, e] = g.stocks.sources;
   Object.assign(A, { rank_label: "淨買", n: 10 }); B.list_desc = true;
-  Object.assign(C, { metrics: [MT9("net", "去重後合計", "億", 2, true, "入選次產業合計；同一筆 ETF×個股只計一次")], via_note: "次產業金額不可相加；合計為去重後", list_desc: true });
+  Object.assign(C, { metrics: [MT9("net", "入選次產業合計", "億", 2, true, "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額")], via_note: "次產業金額不可相加；合計已去重，只含入選次產業", list_desc: true });
   C.items[0].m = { net: 2.25 }; C.items[0].viam = { "乳品": 2.25, "飲料": 1.5 }; C.short = "主動 ETF 次產業";
   Object.assign(E, { metrics: [MT9("rs", "RS-Ratio", "", 2, false, "100 為分界"), MT9("mom", "RS-Momentum", "", 2, false, "100 為分界")], list_desc: true });
   Object.assign(a, { rank_label: "同步買超", metrics: [MT("f", "外資", "億", 2, true), MT("t", "投信", "億", 2, true), MT9("str", "強度", "億", 2, false, "＝外資與投信金額較小者")] });
@@ -607,6 +608,9 @@ const S9 = () => {
 ok("§9.1-1 ovRows／ovIx：streak 只認 ≥2 的整數（1、缺、字串、小數、負數 → 0＝不顯示）", () => {
   const g = S9();
   assert.deepEqual(J(S.ovIx(g.sectors)).map(r => r.streak), [4, 0]); assert.equal(J(S.ovIx(g.stocks))[0].streak, 12);
+  g.sectors.rows[0].streak = 9999; assert.equal(S.ovRows(g.sectors)[0].streak, 9999);
+  for (const bad of [1e99, 10000, 2 ** 53, Infinity]){ g.sectors.rows[0].streak = bad; assert.equal(S.ovRows(g.sectors)[0].streak, 0, String(bad));
+    assert.ok(!R.ovTableHtml(g.sectors, false).includes("ov-stk"), "過大的值不顯示（否則撐出橫捲）"); }
   for (const bad of [1, 0, -3, "5", 2.5, null, undefined, NaN, true, {}]){ g.sectors.rows[0].streak = bad; assert.equal(S.ovRows(g.sectors)[0].streak, 0, String(bad)); }
   assert.deepEqual(J(S.ovRows(S8().sectors)).map(r => r.streak), [0, 0]);                           // 第一批格式的檔沒有 streak
 });
@@ -635,15 +639,22 @@ ok("§9.1-4／5 ovDShort 與短名：來源資料日與基準日不同才標（�
 });
 ok("§9.1-2／6 C 的去重後合計照 metrics 通用渲染；metrics.tip 只收字串", () => {
   const c = J(S.ovIx(S9().sectors))[0].entries.find(e => e.id === "C");
-  assert.deepEqual(c.vals, [{ label: "去重後合計", unit: "億", tip: "入選次產業合計；同一筆 ETF×個股只計一次", text: "+2.25", sign: 1 }]);
-  assert.equal(c.rank, null); assert.equal(c.rankText, ""); assert.equal(c.viaNote, "次產業金額不可相加；合計為去重後");
+  assert.deepEqual(c.vals, [{ label: "入選次產業合計", unit: "億", tip: "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額", text: "+2.25", sign: 1 }]);
+  assert.equal(c.rank, null); assert.equal(c.rankText, ""); assert.equal(c.viaNote, "次產業金額不可相加；合計已去重，只含入選次產業");
   assert.deepEqual(J(S.ovMetrics({ metrics: [{ k: "a", tip: 5 }, { k: "b", tip: "提示" }] })).map(m => m.tip), ["", "提示"]);
   assert.equal(c.short, "主動 ETF 次產業");
   const g = S9(); g.sectors.sources[2].items[0].m = { net: null };
   assert.equal(J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C").vals[0].text, "—");
   // 有合計且只有一個次產業帶金額：沒有可相加的東西 → 不附說明句（省一行）；沒有合計的舊檔照舊附
-  g.sectors.sources[2].items[0].viam = { "乳品": 2.25 };
-  assert.equal(J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C").viaNote, "");
+  g.sectors.sources[2].items[0].m = { net: 2.25 }; g.sectors.sources[2].items[0].viam = { "乳品": 2.25 };
+  { const e1 = J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C");
+    assert.equal(e1.viaNote, ""); assert.deepEqual(e1.vals, [], "只有一個入選次產業：合計那一格不顯示（與次產業金額同一個數字）");
+    assert.deepEqual(e1.via.map(v => [v.name, v.text]), [["乳品", "+2.25"], ["飲料", ""]]);
+    const h1 = R.ovTableHtml(g.sectors, false); assert.ok(!h1.includes("入選次產業合計") && h1.includes('乳品 <b class="ov-vn"><span class="up">+2.25</span> 億</b>'));
+    assert.ok(!R.ovTopsHtml(g.sectors, false, "x", "in").includes(">入選次產業合計</span>"), "清單條目同樣不顯示");
+    assert.equal(S.ovTop(S.ovSources(g.sectors)[2], "2026-11-27", 10, "in").order, "desc", "m.net 仍在、清單排序照用");
+    g.sectors.sources[2].items[0].viam = { "乳品": "x" };           // 唯一的次產業金額不是有限數：合計照常顯示（否則整列沒有數字）
+    assert.equal(J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C").vals.length, 1); }
   assert.equal(J(S.ovIx(S8().sectors))[0].entries.find(e => e.id === "C").viaNote, "各次產業金額；同一持股可能同屬多個次產業，不可相加");
 });
 ok("§9.1-7 ovTop：沒有名次的來源依第一個數值排序顯示（list_desc；舊檔依側別）、null 最後、同值依鍵；有名次與沒有數值的來源不動；不改資料檔順序", () => {
@@ -682,8 +693,8 @@ ok("§9 渲染：連續 N 日（中性色、N=1 不顯示）、名次短語、�
   assert.ok(t.includes('<span class="ov-eid"><b>d</b> 月營收 <span class="ov-sub ov-dn">10 月</span></span>') && t.includes('<span class="ov-v ov-tag">高預期仍Beat</span>'));
   assert.ok(t.includes('千張大戶週增前 20 <span class="ov-sub ov-dn">11/20</span>') && !h.includes("ov-dn"), "日頻且同日的來源不標");
   assert.ok(t.includes('<span class="ov-vl" title="＝外資與投信金額較小者">強度</span>') && h.includes('<span class="ov-vl" title="100 為分界">RS-Ratio</span>'));
-  assert.ok(h.includes('<span class="ov-vl" title="入選次產業合計；同一筆 ETF×個股只計一次">去重後合計</span> <b class="ov-vn"><span class="up">+2.25</span> 億</b>'));
-  assert.equal(h.split("次產業金額不可相加；合計為去重後").length - 1, 1); assert.ok(!h.includes("同一持股可能同屬多個次產業"));
+  assert.ok(h.includes('<span class="ov-vl" title="只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額">入選次產業合計</span> <b class="ov-vn"><span class="up">+2.25</span> 億</b>'));
+  assert.equal(h.split("次產業金額不可相加；合計已去重，只含入選次產業").length - 1, 1); assert.ok(!h.includes("同一持股可能同屬多個次產業"));
   const src = R.ovSrcHtml(R.ovSources(g.stocks), g.stocks.base_date, g.stocks.streak_from);
   assert.ok(src.includes("以每日快照計，快照自 2026-11-12 起；只是天數，不影響排序。") && src.includes("口徑：強度 ＝外資與投信金額較小者"));
   assert.ok(R.ovSrcHtml(R.ovSources(g.sectors), g.sectors.base_date, g.sectors.streak_from).includes("口徑：RS-Ratio 100 為分界；RS-Momentum 100 為分界"));
@@ -692,7 +703,7 @@ ok("§9 渲染：連續 N 日（中性色、N=1 不顯示）、名次短語、�
   for (const bad of [undefined, null, "<img>", 5, "2026-11"]) assert.ok(!R.ovSrcHtml(R.ovSources(g.stocks), g.stocks.base_date, bad).includes("快照自"), String(bad));
   // 各來源清單：副標寫明順序；沒有名次的來源依數值、有名次的依名次
   const tops = R.ovTopsHtml(g.sectors, false, "in:sec", "in");
-  assert.ok(tops.includes("｜依名次") && tops.includes("｜依近5日日均由大到小") && tops.includes("｜依去重後合計由大到小") && tops.includes("｜資料檔順序") && !tops.includes("順序＝資料檔順序"));
+  assert.ok(tops.includes("｜依名次") && tops.includes("｜依近5日日均由大到小") && tops.includes("｜依入選次產業合計由大到小") && tops.includes("｜資料檔順序") && !tops.includes("順序＝資料檔順序"));
   const E = g.sectors.sources[4]; E.list_desc = false;
   const eo = R.ovTopsHtml(g.sectors, false, "out:sec", "out"); assert.ok(eo.includes("｜依RS-Ratio由小到大") && eo.indexOf("食品", eo.indexOf('data-ovdet="out:sec:E"')) < eo.indexOf("水泥", eo.indexOf('data-ovdet="out:sec:E"')));
 });
@@ -773,7 +784,7 @@ ok("§9 repo 內實際資料檔：畫面的連續天數／名次短語／資料�
     });
     for (const s of lay.sources){
       assert.equal("rank_label" in s, s.items.some(x => "rank" in x), s.id);
-      if (s.id === "C" && s.status !== "fail" && s.items.length){ assert.deepEqual(s.metrics.map(m => m.k), ["net"]); assert.ok(s.metrics[0].label.includes("去重後") && s.via_note.includes("去重後")); nc += s.items.length;
+      if (s.id === "C" && s.status !== "fail" && s.items.length){ assert.deepEqual(s.metrics.map(m => m.k), ["net"]); assert.ok(s.metrics[0].label === "入選次產業合計" && s.via_note.includes("只含入選次產業") && s.metrics[0].tip.includes("不是整個產業的淨額")); nc += s.items.length;
         for (const it of s.items) if (it.via.length === 1) assert.equal(it.m.net, it.viam[it.via[0]]); }
     }
     for (const s of S.ovSources(lay)){

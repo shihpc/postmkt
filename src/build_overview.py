@@ -67,7 +67,7 @@ CODE_RE = re.compile(r"^\d{4}[0-9A-Z]{0,2}$")
 TOP_A = 10                 # A：淨買（流出側：淨賣）金額前 10
 TOP_C = 10                 # C：次產業加碼（流出側：減碼）前 10
 VIA_NOTE_C = "各次產業金額；同一持股可能同屬多個次產業，不可相加"    # 沒有去重後合計時（diff.etfs 或 classify 不可用）
-VIA_NOTE_C_NET = "次產業金額不可相加；合計為去重後"                    # §9.1-2
+VIA_NOTE_C_NET = "次產業金額不可相加；合計已去重，只含入選次產業"                    # §9.1-2
 STREAK_MAX = 400           # 連續上榜天數往回數的上限（防呆；每日快照自 2026-11-12 起）
 RADAR_MIN_N = 8            # ＝index.html RADAR_MIN_N
 RRGD_N, RRGD_K, RRGD_PERSIST = 12, 10, 3   # ＝index.html RRGD_N／RRGD_K／RRGD_PERSIST
@@ -485,7 +485,7 @@ def src_C(diff, parents, side="in", pairs=None):
     if net is not None:
         for it in items:
             it["m"] = {"net": rnd(net[it["key"]] / 1e8, 2) if fin(net[it["key"]]) else None}
-        vmeta.update({"metrics": [_mt("net", "去重後合計", "億", 2, True, "入選次產業合計；同一筆 ETF×個股只計一次")],
+        vmeta.update({"metrics": [_mt("net", "入選次產業合計", "億", 2, True, "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額")],
                       "via_note": VIA_NOTE_C_NET, "list_desc": sg > 0})
         if skipped:
             vmeta["net_skipped"] = skipped   # 範圍內金額不是有限數而未計入合計的 (ETF, 個股) 筆數（不靜默；前端在收合的來源說明內顯示）

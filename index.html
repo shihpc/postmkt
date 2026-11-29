@@ -2201,7 +2201,8 @@ function ovEntry(s, it){
   const rank = (Number.isInteger(it.rank) && it.rank > 0) ? it.rank : null;
   return { id: s.id, short: s.short, dnote: s.dnote || "", group: s.group, groupName: s.groupName, counted: s.counted,
     rank, rankText: ovRankText(s, rank), tag: typeof it.tag === "string" ? it.tag : "",
-    vals: ovVals(s.metrics, it), via, viaNote: via.filter(v => v.text).length > (s.metrics.length ? 1 : 0) ? s.viaNote : "" };   // 有合計且只有一個次產業金額：沒有可相加的東西，不附說明句
+    // 只有一個入選次產業（viam 只有一個鍵）：合計與下一行的次產業金額是同一個數字，不重複顯示（m.net 仍在資料檔、清單排序照用）
+    vals: (vm && Object.keys(vm).length === 1 && via.filter(v => v.text).length === 1) ? [] : ovVals(s.metrics, it), via, viaNote: via.filter(v => v.text).length > (s.metrics.length ? 1 : 0) ? s.viaNote : "" };   // 有合計且只有一個次產業金額：沒有可相加的東西，不附說明句
 }
 // 交集表：每一列＝{ key, name, count, px, entries }；entries＝該列 hits 中每個**計入**來源的條目（順序＝hits 順序），
 // shared＝該列在同一計票群組內命中 2 個以上來源（畫面歸在一起並標「同組算 1 票」）。列的順序＝資料檔順序。
@@ -2261,7 +2262,7 @@ function ovRows(layer){
       for (const k of Object.keys(r.via))
         if (Array.isArray(r.via[k])) via.push(k + "：" + r.via[k].filter(x => typeof x === "string").join("、"));
     out.push({ key: r.key, name: typeof r.name === "string" ? r.name : "", count: r.count,
-      streak: (Number.isInteger(r.streak) && r.streak >= 2) ? r.streak : 0,   // §9.1-1：連續上榜天數（每日快照計）；1、缺、形狀不合 → 0＝不顯示
+      streak: (Number.isSafeInteger(r.streak) && r.streak >= 2 && r.streak <= 9999) ? r.streak : 0,   // §9.1-1：連續上榜天數（每日快照計）；不是 2–9999 的整數（1、缺、形狀不合、過大）→ 0＝不顯示
       hits: r.hits.filter(x => typeof x === "string"), via: via.join("；"), px: ovPx(r.px, layer.base_date) });
   }
   return out;
@@ -2537,7 +2538,7 @@ function ovSrcHtml(srcs, base, from){
       + (s.groupName ? `<span class="ov-badge">計票群組：${esc(s.groupName)}</span>` : "")
       + (s.note ? `<span class="ov-sub">${esc(s.note)}</span>` : "")
       + (tips(s) ? `<span class="ov-sub">口徑：${esc(tips(s))}</span>` : "")
-      + (s.netSkipped ? `<span class="ov-sub">去重後合計：範圍內有 ${ovFmt(s.netSkipped, 0)} 筆持股變動的來源檔沒有金額，未計入</span>` : "")
+      + (s.netSkipped ? `<span class="ov-sub">入選次產業合計：範圍內有 ${ovFmt(s.netSkipped, 0)} 筆持股變動的來源檔沒有金額，未計入</span>` : "")
       + (s.unmapped.length ? `<span class="ov-sub">未上卷（一個次產業名對到多個產業或查無對映）：${esc(s.unmapped.join("、"))}</span>` : "")
       + (!s.counted && s.items.length ? `<span class="ov-sub">另列（不計入交集）：${esc(listed(s))}</span>` : "")
       + `</div>`).join("") + `</div>`;
@@ -2611,7 +2612,7 @@ function ovRender(){
   const expl = `<div class="ov-note">依「出現在幾個來源清單」由多到少排列——這個排序<b>沒有回測依據</b>（資金流入側：使用者 2026-11-12 裁定標示後先上線；資金流出側：2026-11-13 沿用同一裁定條件追加；每日快照留存供事後驗證）。`
     + `「清單數」以計票群組計（同檔同窗的來源併為一組、只算 1 票，各來源仍分別列出）。`
     + `每列列出命中的來源與該來源自己的入選數值（例：近 5 日淨額、名次、驚喜%），個股另附收盤與漲跌；這些數值僅供對照，<b>不影響排序</b>。`
-    + `C（主動 ETF 次產業）各入選次產業的金額不可相加（同一持股可能同屬多個次產業）；「去重後合計」＝入選次產業內每筆 ETF×個股只計一次的合計，不列名次。`
+    + `C（主動 ETF 次產業）各入選次產業的金額不可相加（同一持股可能同屬多個次產業）；「入選次產業合計」＝只含列出的入選次產業、每筆 ETF×個股只計一次的合計，不代表整個產業的主動淨額；只有一個入選次產業時與其金額相同、不另列；不列名次。`
     + `名次寫明方向與母數（例：淨買第 2／10＝淨買清單 10 項中的第 2）。來源名後的日期或月份＝該來源的資料日（與基準日不同時才標）。`
     + (out
       ? `目前顯示<b>資金流出側</b>：各來源是流入側的鏡像——A 近 5 日三大法人淨賣前 10、B 籌碼雷達「加速流出」象限（與 A 同檔同窗、併為一組）、C 主動 ETF 次產業減碼前 10、E 日級輪動雷達連續 3 日「轉弱」或「落後」；a 外資投信同步賣超、b 主動 ETF 跨 ETF 減碼共識（≥2 檔）、d 月營收 Miss／低預期仍Miss、e 千張大戶週減前 20。`
