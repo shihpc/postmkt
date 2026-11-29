@@ -125,7 +125,7 @@
     **用語一律「資金流出側」，不得寫成放空／賣出建議**。
   - 交集表呈現（§8）：每列一塊、不經 `tbl()`、不需橫捲，只列命中來源與其數值——來源 `metrics`＋項目 `m`／`rank`／
     `tag`／`viam`，個股 `px`（diag 收盤與漲跌）；舊檔沒有就只列來源名。`function ovIx`／`ovEntry`／`ovPx`／
-    `ovTableHtml`／`ovTopsHtml`（各來源前 10 名，資料檔順序）。說明收在預設收合的 `<details>`（開合只記
+    `ovTableHtml`／`ovTopsHtml`（各來源清單）；C 不帶合計。說明收在預設收合的 `<details>`（開合只記
     `OV_OPEN`）。後端只增欄位、不改判定（golden 以 `strip_s8` 去欄後比對）。
   - 我的持股對照（`.ov-myhold`；`function ovHoldMatch(`／`ovHoldLayer`／`function ovHoldHtml`／
     `function ovHoldCodes`）：列順序＝持股清單原順序，不排序、不計分、不加燈號；**隱私硬約束**：零新增網路請求、

@@ -351,7 +351,8 @@ const S8 = () => ({ schema: 1, date: "2026-11-27", label: "AI 研判，未經回
       { id: "B", name: "籌碼雷達：近 5 日對近 20 日「加速流入」象限", group: "flow", group_name: "法人資金流", status: "valid", counted: true, date: "2026-11-27", n: 1,
         metrics: [MT("a5", "近5日日均", "億/日", 2, true), MT("a20", "近20日日均", "億/日", 2, true)], items: [{ key: "食品", m: { a5: 2.54, a20: -0.004 } }] },
       { id: "C", name: "主動 ETF 次產業加碼前 10（上卷到產業）", group: "C", status: "valid", counted: true, date: "2026-11-27", n: 1,
-        metrics: [MT("val", "主動淨額合計", "億", 2, true)], items: [{ key: "食品", via: ["乳品", "飲料", 5], m: { val: 3.5 }, rank: 2, viam: { "乳品": 2.25, "飲料": "x" } }] },
+        metrics: [], via_metric: MT("val", "主動淨額", "億", 2, true), via_note: "各次產業金額；同一持股可能同屬多個次產業，不可相加",
+        items: [{ key: "食品", via: ["乳品", "飲料", 5], viam: { "乳品": 2.25, "飲料": "x" } }] },
       { id: "D", name: "連湧／新湧次產業（上卷到產業）", group: "D", status: "stale", counted: false, date: "2026-11-26", n: 1, metrics: [], items: [{ key: "半導體", via: ["基板"] }] },
       { id: "E", name: "日級輪動雷達：連續 3 日「改善」或「領先」", group: "E", status: "valid", counted: true, date: "2026-11-27", n: 2,
         metrics: [MT("rs", "RS-Ratio", "", 2), MT("mom", "RS-Momentum", "", 2)], items: [{ key: "水泥", via: ["領先"], m: { rs: 100.58, mom: 100.45 } }, { key: "食品", via: ["改善"], m: { rs: 99.5, mom: null } }] },
@@ -403,8 +404,9 @@ ok("§8 ovIx：每列只列命中且計入的來源（順序＝hits）、數值�
   assert.deepEqual([by.A.short, by.A.rank, by.A.groupName, by.A.vals], ["產業鏈資金流", 1, "法人資金流", [{ label: "近5日淨額", unit: "億", text: "+12.71", sign: 1 }]]);
   assert.deepEqual(by.B.vals.map(v => [v.label, v.text, v.unit, v.sign]), [["近5日日均", "+2.54", "億/日", 1], ["近20日日均", "0.00", "億/日", 0]]);
   assert.equal(by.B.rank, null);
-  assert.deepEqual(by.C.via, [{ name: "乳品", label: "主動淨額合計", unit: "億", text: "+2.25", sign: 1 }, { name: "飲料", text: "", unit: "", sign: 0 }]);   // viam 不是有限數 → 只列名稱
-  assert.deepEqual([by.C.rank, by.C.vals[0].text], [2, "+3.50"]);
+  assert.deepEqual(by.C.via, [{ name: "乳品", label: "主動淨額", unit: "億", text: "+2.25", sign: 1 }, { name: "飲料", text: "", unit: "", sign: 0 }]);   // viam 不是有限數 → 只列名稱
+  assert.deepEqual([by.C.rank, by.C.vals, by.C.viaNote], [null, [], "各次產業金額；同一持股可能同屬多個次產業，不可相加"]);   // C 不帶合計與名次
+  assert.equal(by.E.viaNote, ""); assert.equal(by.A.viaNote, "");
   assert.deepEqual(by.E.via.map(v => [v.name, v.text]), [["改善", ""]]); assert.deepEqual(by.E.vals.map(v => v.text), ["99.50", "—"]);
   assert.deepEqual(w.entries[0].vals[0].text, "+1.34"); assert.equal(w.entries[0].rank, 8);
   assert.ok(ix.every(r => r.entries.every(e => e.id !== "D")), "過期來源不進交集列");
@@ -427,7 +429,8 @@ ok("§8 舊資料檔（沒有 metrics／m／rank／px）：照常列出命中來
      ["水泥", null, [["A", "產業鏈資金流", null, "", []], ["E", "日級輪動雷達", null, "", []]]]]);
   assert.deepEqual(ix[0].entries[2].via, [{ name: "乳品", text: "", unit: "", sign: 0 }, { name: "飲料", text: "", unit: "", sign: 0 }]);
   assert.equal(J(S.ovIx(g.stocks))[0].px, null);
-  assert.deepEqual(J(S.ovTop(S.ovSources(g.stocks)[0], "2026-11-27", 3)).map(t => [t.key, t.px, t.entry.vals]), [["2301", null, []], ["2302", null, []], ["2303", null, []]]);
+  const oldTop = J(S.ovTop(S.ovSources(g.stocks)[0], "2026-11-27", 3));   // 舊檔沒有 rank → 視為沒有名次的來源、全列
+  assert.equal(oldTop.length, 12); assert.deepEqual(oldTop.slice(0, 3).map(t => [t.key, t.px, t.entry.vals]), [["2301", null, []], ["2302", null, []], ["2303", null, []]]);
   // repo 內 §8 之前的每日快照（真正的舊檔）
   const old = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "overview", "daily", "2026-11-12.json"), "utf8"));
   assert.ok(!old.sectors.sources.some(s => "metrics" in s), "這份快照應是 §8 之前的舊檔");
@@ -437,7 +440,13 @@ ok("§8 舊資料檔（沒有 metrics／m／rank／px）：照常列出命中來
     for (const s of S.ovSources(lay)) S.ovTop(s, lay.base_date, S.OV_TOP_N);
   }
 });
-ok("§8 ovTop：各來源前 10 名＝資料檔 items 前 10 項、順序不變；未計入的來源照樣可列", () => {
+ok("§8 ovTop：有名次的來源列前 10 項、沒有名次的來源全列不截斷；順序＝資料檔順序；未計入的來源照樣可列", () => {
+  { const g2 = S8(), e = g2.sectors.sources[4];
+    e.items = Array.from({ length: 13 }, (_, i) => ({ key: "業" + String(i).padStart(2, "0"), via: ["領先"], m: { rs: 100 + i, mom: 100 } }));
+    assert.deepEqual(J(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N)).map(t => t.key), e.items.map(x => x.key));   // 13 項全列
+    e.items[12].rank = 1;                                                              // 只要有名次就照前 10
+    assert.equal(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N).length, 10);
+    e.items[12].rank = "1"; assert.equal(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N).length, 13); }
   const g = S8(), a = S.ovSources(g.stocks)[0];
   assert.equal(S.OV_TOP_N, 10);
   const top = J(S.ovTop(a, g.stocks.base_date, S.OV_TOP_N));
@@ -481,7 +490,9 @@ ok("§8 repo 內實際資料檔：每一列顯示的來源＝該列 hits、數�
     });
     for (const s of S.ovSources(lay)){
       const top = S.ovTop(s, lay.base_date, S.OV_TOP_N);
-      assert.deepEqual(J(top.map(t => t.key)), s.items.slice(0, 10).map(x => x.key));
+      const ranked = s.items.some(x => Number.isInteger(x.rank) && x.rank > 0);
+      assert.deepEqual(J(top.map(t => t.key)), (ranked ? s.items.slice(0, 10) : s.items).map(x => x.key));
+      if (s.id === "C" && s.items.length) assert.ok(s.metrics.length === 0 && !s.items.some(x => "m" in x || "rank" in x), "C 不帶上卷合計與名次");
     }
   }
   assert.ok(nrow >= 4 && nv >= 10 && npx >= 1, `列 ${nrow}／數值 ${nv}／收盤 ${npx}`);
@@ -507,6 +518,8 @@ ok("§8 渲染：交集表無 <table>／無橫捲容器、未命中的來源不�
   assert.ok(h.includes('<b class="ov-vn"><span class="up">+12.71</span> 億</b>') && h.includes('<b class="ov-vn">第 1 名</b>'));
   assert.ok(h.includes('<span class="ov-cnt">清單數 3</span>') && !/ov-cnt[^>]*(up|down)/.test(h), "清單數中性色");
   assert.ok(h.includes('乳品 <b class="ov-vn"><span class="up">+2.25</span> 億</b>') && h.includes('<span class="ov-v ov-tag">領先</span>'));
+  assert.equal(h.split("各次產業金額；同一持股可能同屬多個次產業，不可相加").length - 1, 1, "C 的條目附「不可相加」短說明（只在有金額的 via 後）");
+  assert.ok(!h.includes("合計"), "不顯示任何上卷合計");
   assert.ok(!h.includes("連湧"), "過期來源不出現在交集列");
   const t = R.ovTableHtml(S8().stocks, true);
   assert.ok(t.includes('<span class="code">2301</span><button type="button" class="stkbtn" data-stk="2301"'), "個股列保留側欄鈕");
@@ -514,7 +527,7 @@ ok("§8 渲染：交集表無 <table>／無橫捲容器、未命中的來源不�
   assert.ok(t.includes('<span class="up">+44.7</span>%</b>') && t.includes('<span class="down">-3.3</span>%</b>'), "% 緊貼數字、正負經 sgn 著色");
   assert.ok(R.ovTableHtml({ sources: [], rows: [], note: "有效計票群組只有 1 個" }, false).includes("有效計票群組只有 1 個"));
 });
-ok("§8 渲染：各來源前幾名——逐來源一個預設收合的 <details>、未計入的照列並標明、超過 10 項只列前 10", () => {
+ok("§8 渲染：各來源清單——逐來源一個預設收合的 <details>、未計入的照列並標明、有名次的來源超過 10 項只列前 10", () => {
   const h = R.ovTopsHtml(S8().stocks, true, "in:stk"), s = R.ovTopsHtml(S8().sectors, false, "in:sec");
   assert.equal(h.split("<details").length - 1, 2); assert.equal(s.split("<details").length - 1, 5);   // 沒有項目的來源（e 失敗、f 不納入）不列
   assert.ok(!/<details[^>]* open/.test(h + s), "預設收合");
@@ -554,7 +567,7 @@ ok("§8 讀碼：說明預設收合（常駐只留標示句、切換、基準日
   assert.equal(r.split("ovSrcHtml(").length - 1, 2); assert.ok(r.slice(iDet).indexOf("ovSrcHtml(") < r.slice(iDet).indexOf("ovTableHtml("));
   assert.ok(r.includes("ovSkipLines(sd.sectors).concat(ovSkipLines(sd.stocks))") && r.includes("skip.map(t => `<div>${esc(t)}</div>`)"));
   assert.ok(r.includes("基準日 ${esc(ovDate(j.date) || \"—\")}"));
-  assert.ok(r.includes("這些數值僅供對照，<b>不影響排序</b>") && r.includes("各來源前幾名") && r.includes("不另排序不計分"));
+  assert.ok(r.includes("這些數值僅供對照，<b>不影響排序</b>") && r.includes("各來源清單") && !sec.includes("各來源前幾名") && r.includes("不可相加，故不列上卷合計與名次") && r.includes("不另排序不計分"));
   assert.ok(r.indexOf("ovTableHtml(sd.stocks, true)") < r.indexOf("ovTopsHtml(sd.sectors, false") && r.indexOf("ovTopsHtml(sd.stocks, true") < r.indexOf("ovHoldHtml(j)"));
   assert.ok(renderSrc.includes('${OV_OPEN[id] ? " open" : ""}'), "<details> 預設不帶 open");
   const tg = sec.slice(sec.indexOf('document.addEventListener("toggle"'), sec.indexOf("// 兩側切換（document 級委派"));

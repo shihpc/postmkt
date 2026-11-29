@@ -457,6 +457,7 @@
   .ov-vl{color:var(--muted)}
   .ov-tag{color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:.74rem}
   .ov-via{display:flex;flex-wrap:wrap;gap:1px 10px;flex-basis:100%;padding-left:12px;font-size:.76rem}
+  .ov-vnote{flex-basis:100%;font-size:.7rem}
   .ov-grp{border-left:2px solid var(--line);padding-left:8px;margin-top:4px}
   .ov-grpn{color:var(--muted);font-size:.72rem}
   .ov-skip{color:var(--muted);font-size:.76rem;line-height:1.6;margin:4px 2px}
@@ -2129,7 +2130,7 @@ function ovSources(layer){
       note: typeof s.note === "string" ? s.note : "",
       group: typeof s.group === "string" ? s.group : s.id, groupName: typeof s.group_name === "string" ? s.group_name : "",
       items: Array.isArray(s.items) ? s.items.filter(x => x && typeof x.key === "string") : [],
-      metrics: ovMetrics(s),
+      metrics: ovMetrics(s), viaMetric: ovMetrics({ metrics: [s.via_metric] })[0] || null, viaNote: typeof s.via_note === "string" ? s.via_note : "",
       unmapped: Array.isArray(s.unmapped) ? s.unmapped.filter(x => typeof x === "string") : [] });
   }
   return out;
@@ -2173,17 +2174,18 @@ function ovPx(px, base){
   return { close: c.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
     chg: g === null ? "" : ovSigned(g, 2) + "%", sign: Math.sign(r), note: (d && ovDate(base) && d !== base) ? ovMd(d) : "" };
 }
-// 一個來源對一個項目的條目：名次、分類名、數值、via（上卷前的次產業／象限；viam 有該名稱的有限數就附金額，單位取第一個 metric）
+// 一個來源對一個項目的條目：名次、分類名、數值、via（上卷前的次產業／象限；viam 有該名稱的有限數就附金額，單位與格式取來源的 via_metric）。
+// viam 是各次產業自己的金額：同一持股可能同屬多個次產業，**前端不得把它們相加**（來源的 via_note 會顯示這句說明）。
 function ovEntry(s, it){
   it = (it && typeof it === "object") ? it : {};
-  const vm = (it.viam && typeof it.viam === "object" && !Array.isArray(it.viam)) ? it.viam : null, m0 = s.metrics[0];
+  const vm = (it.viam && typeof it.viam === "object" && !Array.isArray(it.viam)) ? it.viam : null, m0 = s.viaMetric;
   const via = (Array.isArray(it.via) ? it.via : []).filter(x => typeof x === "string").map(nm => {
     const v = (vm && m0 && Object.prototype.hasOwnProperty.call(vm, nm)) ? ovNum(vm[nm]) : null;
     return v === null ? { name: nm, text: "", unit: "", sign: 0 } : { name: nm, ...ovVal(m0, v) };
   });
   return { id: s.id, short: ovShort(s.name), group: s.group, groupName: s.groupName, counted: s.counted,
     rank: (Number.isInteger(it.rank) && it.rank > 0) ? it.rank : null, tag: typeof it.tag === "string" ? it.tag : "",
-    vals: ovVals(s.metrics, it), via };
+    vals: ovVals(s.metrics, it), via, viaNote: via.some(v => v.text) ? s.viaNote : "" };
 }
 // 交集表：每一列＝{ key, name, count, px, entries }；entries＝該列 hits 中每個**計入**來源的條目（順序＝hits 順序），
 // shared＝該列在同一計票群組內命中 2 個以上來源（畫面歸在一起並標「同組算 1 票」）。列的順序＝資料檔順序。
@@ -2207,9 +2209,11 @@ function ovIx(layer){
     return { key: r.key, name: r.name, count: r.count, px: r.px, entries };
   });
 }
-// 各來源前幾名：該來源 items 的前 n 項（順序＝資料檔順序，不另排序），每項＝{ key, name, px, entry }
+// 各來源清單：有名次（任一項目帶正整數 rank）的來源列前 n 項；沒有名次的來源（資料檔順序是依名稱，截斷會依筆劃丟項目）全列。
+// 順序＝資料檔順序，不另排序。每項＝{ key, name, px, entry }
 function ovTop(s, base, n){
-  return s.items.slice(0, n).map(it => ({ key: it.key, name: typeof it.name === "string" ? it.name : "", px: ovPx(it.px, base), entry: ovEntry(s, it) }));
+  const ranked = s.items.some(it => Number.isInteger(it.rank) && it.rank > 0);
+  return (ranked ? s.items.slice(0, n) : s.items).map(it => ({ key: it.key, name: typeof it.name === "string" ? it.name : "", px: ovPx(it.px, base), entry: ovEntry(s, it) }));
 }
 // 收合狀態下仍露出的短句：過期／讀取失敗／另列而未計入的來源（不納入者是定案、不是當日狀況，只在展開後說明）
 function ovSkipLines(layer){
@@ -2460,7 +2464,8 @@ function ovEntryHtml(e, withSrc){
   const amt = e.via.some(v => v.text);
   if (e.via.length && !amt) h += e.via.map(v => `<span class="ov-v ov-tag">${esc(v.name)}</span>`).join("");
   h += e.vals.map(ovValHtml).join("");
-  if (amt) h += `<span class="ov-via">` + e.via.map(v => `<span class="ov-v">${esc(v.name)}${v.text ? " " + ovNumHtml(v) : ""}</span>`).join("") + `</span>`;
+  if (amt) h += `<span class="ov-via">` + e.via.map(v => `<span class="ov-v">${esc(v.name)}${v.text ? " " + ovNumHtml(v) : ""}</span>`).join("")
+    + (e.viaNote ? `<span class="ov-sub ov-vnote">${esc(e.viaNote)}</span>` : "") + `</span>`;
   return h + `</div>`;
 }
 const ovNameHtml = (key, name, isStock) => isStock
@@ -2501,7 +2506,8 @@ function ovSrcHtml(srcs, base){
       + (!s.counted && s.items.length ? `<span class="ov-sub">另列（不計入交集）：${esc(listed(s))}</span>` : "")
       + `</div>`).join("") + `</div>`;
 }
-// 各來源前幾名（規格 §8.4-3）：逐來源一個預設收合的 <details>；順序＝資料檔 items 順序，不另排序、不計分；未計入的來源照列並標明
+// 各來源清單（規格 §8.4-3）：逐來源一個預設收合的 <details>；順序＝資料檔 items 順序，不另排序、不計分；未計入的來源照列並標明。
+// 有名次的來源列前 OV_TOP_N 項，沒有名次的來源全列（見 ovTop）
 function ovTopsHtml(layer, isStock, tag){
   return ovSources(layer).filter(s => s.items.length).map(s => {
     const top = ovTop(s, layer.base_date, OV_TOP_N);
@@ -2568,6 +2574,7 @@ function ovRender(){
   const expl = `<div class="ov-note">依「出現在幾個來源清單」由多到少排列——這個排序<b>沒有回測依據</b>（資金流入側：使用者 2026-11-12 裁定標示後先上線；資金流出側：2026-11-13 沿用同一裁定條件追加；每日快照留存供事後驗證）。`
     + `「清單數」以計票群組計（同檔同窗的來源併為一組、只算 1 票，各來源仍分別列出）。`
     + `每列列出命中的來源與該來源自己的入選數值（例：近 5 日淨額、名次、驚喜%），個股另附收盤與漲跌；這些數值僅供對照，<b>不影響排序</b>。`
+    + `C（主動 ETF 次產業）列的是各入選次產業自己的金額：同一持股可能同屬多個次產業，不可相加，故不列上卷合計與名次。`
     + (out
       ? `目前顯示<b>資金流出側</b>：各來源是流入側的鏡像——A 近 5 日三大法人淨賣前 10、B 籌碼雷達「加速流出」象限（與 A 同檔同窗、併為一組）、C 主動 ETF 次產業減碼前 10、E 日級輪動雷達連續 3 日「轉弱」或「落後」；a 外資投信同步賣超、b 主動 ETF 跨 ETF 減碼共識（≥2 檔）、d 月營收 Miss／低預期仍Miss、e 千張大戶週減前 20。`
         + `連湧／新湧（D）與選股二追蹤名單（c）沒有流出側的對應來源，不納入。本表只描述資金流出的現況，不是操作建議。`
@@ -2593,7 +2600,7 @@ function ovRender(){
         + `<div class="ov-lbl">個股層來源（主鍵＝股票代號）</div>` + ovSrcHtml(ovSources(sd.stocks), sd.stocks.base_date));
       h += `<div class="msection">類股交集<span class="n">${out ? "資金流出側" : "資金流入側"}</span></div>` + ovTableHtml(sd.sectors, false);
       h += `<div class="msection">個股交集<span class="n">${out ? "資金流出側" : "資金流入側"}</span></div>` + ovTableHtml(sd.stocks, true);
-      h += `<div class="msection">各來源前幾名<span class="n">${out ? "資金流出側" : "資金流入側"} · 資料檔順序 · 不另排序不計分</span></div>`
+      h += `<div class="msection">各來源清單<span class="n">${out ? "資金流出側" : "資金流入側"} · 資料檔順序 · 不另排序不計分</span></div>`
         + `<div class="ov-lbl">類股層</div>` + ovTopsHtml(sd.sectors, false, OV.side + ":sec")
         + `<div class="ov-lbl">個股層</div>` + ovTopsHtml(sd.stocks, true, OV.side + ":stk");
     }

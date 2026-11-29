@@ -459,11 +459,11 @@ def dumps(o):
     return json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 
 
-S8_SRC, S8_ITEM, S8_ROW = ("metrics",), ("m", "rank", "tag", "viam", "px"), ("px",)
+S8_SRC, S8_ITEM, S8_ROW = ("metrics", "via_metric", "via_note"), ("m", "rank", "tag", "viam", "px"), ("px",)
 
 
 def strip_s8(o):
-    """去掉 §8（2026-11-28）新增的欄位：來源 metrics、項目 m／rank／tag／viam／px、交集列 px。其餘鍵與順序原樣保留。"""
+    """去掉 §8（2026-11-28）新增的欄位：來源 metrics／via_metric／via_note、項目 m／rank／tag／viam／px、交集列 px。其餘鍵與順序原樣保留。"""
     o = copy.deepcopy(o)
     for blk in [o] + ([o["out"]] if isinstance(o.get("out"), dict) else []):
         for layer in ("sectors", "stocks"):
@@ -696,7 +696,7 @@ def items(o, layer, sid):
 
 def test_s8_metrics_meta_shape():
     o = bo.build(s8_inp(), "G")
-    want = {("sectors", "A"): ["net"], ("sectors", "B"): ["a5", "a20"], ("sectors", "C"): ["val"], ("sectors", "D"): [],
+    want = {("sectors", "A"): ["net"], ("sectors", "B"): ["a5", "a20"], ("sectors", "C"): [], ("sectors", "D"): [],
             ("stocks", "a"): ["f", "t", "str"], ("stocks", "b"): ["n", "val"], ("stocks", "c"): ["score"],
             ("stocks", "d"): ["sur", "yoy"], ("stocks", "e"): ["hdw"]}
     for blk in (o, o["out"]):
@@ -712,6 +712,11 @@ def test_s8_metrics_meta_shape():
                 for it in s["items"]:        # 每個項目的 m 的鍵＝該來源 metrics 的鍵；值為有限數或 None
                     assert list(it.get("m", {})) == [m["k"] for m in s["metrics"]], (s["id"], it)
                     assert all(v is None or bo.fin(v) for v in it.get("m", {}).values())
+    for blk in (o, o["out"]):                # viam 的單位／格式與短說明只在 C；其他來源沒有
+        c = src(blk, "sectors", "C")
+        assert c["via_metric"] == {"k": "val", "label": "主動淨額", "unit": "億", "digits": 2, "signed": True}
+        assert c["via_note"] == "各次產業金額；同一持股可能同屬多個次產業，不可相加" == bo.VIA_NOTE_C
+        assert all("via_metric" not in s and "via_note" not in s for lay in ("sectors", "stocks") for s in blk[lay]["sources"] if s["id"] != "C")
     unit = {m["k"]: m["unit"] for m in src(o, "stocks", "a")["metrics"]}
     assert unit == {"f": "億", "t": "億", "str": "億"} and src(o, "sectors", "B")["metrics"][0]["unit"] == "億/日"
 
@@ -726,12 +731,13 @@ def test_s8_sector_values_and_ranks():
     # B：a5＝近 5 日淨額（億）÷5、a20＝近 20 日淨額（億）÷20——兩者不可對調
     assert items(o, "sectors", "B")["甲"]["m"] == {"a5": 0.2, "a20": 0.05}
     assert items(o["out"], "sectors", "B")["乙"]["m"] == {"a5": -0.2, "a20": -0.05}
-    # C：元 ÷1e8＝億；上卷後合計＋各次產業金額＋依合計排名（甲＝9.5+1.25、乙＝15）
+    # C：只帶各入選次產業自己的金額 viam（元 ÷1e8＝億）；**不帶上卷合計與名次**（同一持股同屬多個次產業時相加會重複計算）
     c = items(o, "sectors", "C")
-    assert c["甲"] == {"key": "甲", "via": ["甲子", "甲丑"], "m": {"val": 10.75}, "rank": 2, "viam": {"甲子": 9.5, "甲丑": 1.25}}
-    assert c["乙"] == {"key": "乙", "via": ["乙子"], "m": {"val": 15.0}, "rank": 1, "viam": {"乙子": 15.0}}
+    assert c["甲"] == {"key": "甲", "via": ["甲子", "甲丑"], "viam": {"甲子": 9.5, "甲丑": 1.25}}
+    assert c["乙"] == {"key": "乙", "via": ["乙子"], "viam": {"乙子": 15.0}}
     co = items(o["out"], "sectors", "C")
-    assert co == {"己": {"key": "己", "via": ["己子"], "m": {"val": -4.0}, "rank": 1, "viam": {"己子": -4.0}}}
+    assert co == {"己": {"key": "己", "via": ["己子"], "viam": {"己子": -4.0}}}
+    assert src(o, "sectors", "C")["metrics"] == [] and src(o["out"], "sectors", "C")["metrics"] == []
     # D：來源檔只有次產業名 → 沒有數值欄
     assert all("m" not in x and "rank" not in x for x in src(o, "sectors", "D")["items"]) and src(o, "sectors", "D")["metrics"] == []
 
@@ -863,3 +869,39 @@ def test_s8_committed_snapshot_has_values_matching_local_sources():
                 assert r["px"] == {"close": bo.rnd(s["c"], 2), "chg_pct": bo.rnd(s.get("d1"), 2), "date": diag["date"]}
             else:
                 assert r["px"] is None
+
+
+def test_s8_C_never_sums_sub_industry_amounts():
+    """回歸（2026-11-28 驗收阻擋項）：同一檔個股掛在多個次產業時，diff.subs[].val 各自含它，上卷到同一產業相加會重複計算。
+    C／C′ 因此不帶合計與名次；整份輸出中不得出現任何「把同一產業下的次產業金額相加」的值。"""
+    i = s8_inp()
+    # 同一筆 (ETF, 個股) 6.41 億同時記在甲的兩個次產業；另一個次產業 9.2 億。重複相加會得到 12.82／15.61／22.02
+    i["diff"]["subs"] = [{"name": "甲子", "val": 641000000}, {"name": "甲丑", "val": 641000000}, {"name": "甲寅", "val": 920000000},
+                         {"name": "己子", "val": -176000000}, {"name": "己丑", "val": -176000000}]
+    i["classify"]["map"]["4"] = {"p": [["甲", "甲丑"], ["甲", "甲寅"], ["己", "己丑"]]}
+    o = bo.build(i, "G")
+    c, co = items(o, "sectors", "C"), items(o["out"], "sectors", "C")
+    assert c == {"甲": {"key": "甲", "via": ["甲寅", "甲丑", "甲子"], "viam": {"甲寅": 9.2, "甲子": 6.41, "甲丑": 6.41}}}
+    assert co == {"己": {"key": "己", "via": ["己丑", "己子"], "viam": {"己丑": -1.76, "己子": -1.76}}}
+    for blk in (o, o["out"]):
+        s = src(blk, "sectors", "C")
+        assert s["metrics"] == [] and all("m" not in it and "rank" not in it for it in s["items"])
+    forbidden = {12.82, 15.61, 22.02, -3.52}          # 任兩個或全部相加
+    seen = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+        elif bo.fin(x):
+            seen.append(round(x, 2))
+    walk(o["sectors"]["sources"][2])
+    walk(o["out"]["sectors"]["sources"][2])
+    walk(o["sectors"]["rows"])
+    walk(o["out"]["sectors"]["rows"])
+    assert 6.41 in seen and 9.2 in seen and -1.76 in seen and not (forbidden & set(seen))
+    # 成員與交集判定不受影響：甲仍由 C 命中
+    assert "C" in next(r for r in o["sectors"]["rows"] if r["key"] == "甲")["hits"]

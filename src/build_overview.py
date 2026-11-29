@@ -28,7 +28,7 @@
 #     f 彙總分析精華標的：**不納入**（標題格式逐場不同，方向無法可靠解析；見 docs/market-overview.md §3.2）
 #
 # §8（2026-11-28，只增欄位、不改任何判定）：每個來源帶 metrics（數值欄的 label／單位／小數位／是否帶正負），
-# 項目帶 m（該來源用來入選的實際數值）、rank、tag、viam；個股層的項目與交集列帶 px（diag 的收盤與漲跌）。
+# 項目帶 m（該來源用來入選的實際數值）、rank、tag、viam（C：各入選次產業自己的金額，不帶上卷合計——會重複計算）；個股層的項目與交集列帶 px（diag 的收盤與漲跌）。
 # 各欄取自哪個實檔欄位、單位與取不到者，見 docs/market-overview.md §8.1 定案表。
 #
 # B／E／e／b 為前端口徑的 Python 移植，tests/test_overview_build.py 以 node 抽 index.html 對跑、逐位比對。
@@ -62,6 +62,7 @@ CODE_RE = re.compile(r"^\d{4}[0-9A-Z]{0,2}$")
 
 TOP_A = 10                 # A：淨買（流出側：淨賣）金額前 10
 TOP_C = 10                 # C：次產業加碼（流出側：減碼）前 10
+VIA_NOTE_C = "各次產業金額；同一持股可能同屬多個次產業，不可相加"
 RADAR_MIN_N = 8            # ＝index.html RADAR_MIN_N
 RRGD_N, RRGD_K, RRGD_PERSIST = 12, 10, 3   # ＝index.html RRGD_N／RRGD_K／RRGD_PERSIST
 HOLDER_TOP = 20            # ＝index.html radarHolders 的 slice(0,20)
@@ -319,10 +320,11 @@ def sub_parents(classify) -> dict[str, list[str]] | None:
     return {k: sorted(v) for k, v in out.items()} or None
 
 
-def roll_up(subs: list[str], parents: dict[str, list[str]], vals: dict | None = None, sign: int = 1):
+def roll_up(subs: list[str], parents: dict[str, list[str]], vals: dict | None = None):
     """回 (items=[{key, via:[次產業…]}], unmapped=[次產業…])。只收**唯一**對到一個產業的次產業。
-    vals（§8，選填）＝{次產業: 金額（元）}：給了就在每個 item 附 m.val（上卷後合計，億）、viam（各次產業金額，億）、
-    rank（依合計金額×sign 遞減、同值依產業名的名次）。只附加欄位，items 的成員與順序不變。"""
+    vals（§8，選填）＝{次產業: 金額（元）}：給了就在每個 item 附 viam（各入選次產業自己的金額，億）。
+    **刻意不帶上卷合計與名次**：同一檔個股常同屬多個次產業，各次產業的金額各自含它，相加會把同一筆持股變動重複計算。
+    只附加欄位，items 的成員與順序不變。"""
     via: dict[str, list[str]] = {}
     unmapped = []
     for s in subs:
@@ -333,11 +335,7 @@ def roll_up(subs: list[str], parents: dict[str, list[str]], vals: dict | None = 
             unmapped.append(s)
     items = [{"key": k, "via": v} for k, v in sorted(via.items())]
     if vals is not None:
-        tot = {it["key"]: sum(vals[s] for s in it["via"]) for it in items}
-        order = sorted(tot, key=lambda k: (-sign * tot[k], k))
         for it in items:
-            it["m"] = {"val": rnd(tot[it["key"]] / 1e8, 2)}
-            it["rank"] = order.index(it["key"]) + 1
             it["viam"] = {s: rnd(vals[s] / 1e8, 2) for s in it["via"]}
     return items, unmapped
 
@@ -418,15 +416,16 @@ def src_C(diff, parents, side="in"):
     pos = [s for s in subs if isinstance(s, dict) and isinstance(s.get("name"), str) and fin(s.get("val")) and sg * s["val"] > 0]
     pos.sort(key=lambda s: (-sg * s["val"], s["name"]))
     names = [s["name"] for s in pos[:TOP_C]]
-    mts = [_mt("val", "主動淨額合計", "億", 2, True)]
+    # C 沒有項目層的數值欄（metrics 為空）；viam 的單位與格式另由 via_metric 說明，via_note 是畫面上的短說明
+    vmeta = {"metrics": [], "via_metric": _mt("val", "主動淨額", "億", 2, True), "via_note": VIA_NOTE_C}
     if parents is None:
-        return {"date": date, "items": [], "subs": names, "listed": True, "metrics": mts,
+        return {"date": date, "items": [], "subs": names, "listed": True, **vmeta,
                 "note": "次產業對映檔（classify.json）讀不到，無法上卷到產業：另列、不計入交集"}
     vals = {}
     for s in pos[:TOP_C]:
         vals.setdefault(s["name"], s["val"])    # 同名只取第一筆（實檔次產業名不重複）
-    items, unmapped = roll_up(names, parents, vals, sg)
-    return {"date": date, "items": items, "subs": names, "unmapped": unmapped, "metrics": mts}
+    items, unmapped = roll_up(names, parents, vals)
+    return {"date": date, "items": items, "subs": names, "unmapped": unmapped, **vmeta}
 
 
 def src_D(morning, parents, side="in"):
@@ -602,6 +601,9 @@ def judge(defs, got: dict, base_id: str, valid_fn) -> tuple[str | None, list[dic
                 s[k] = g[k]
         if isinstance(g.get("metrics"), list):
             s["metrics"] = g["metrics"]   # §8：items[].m 各欄的說明（只增欄位，不影響任何判定）
+        for k in ("via_metric", "via_note"):   # §8：items[].viam 的單位／格式與短說明（目前只有 C）
+            if g.get(k):
+                s[k] = g[k]
         if g.get("listed"):
             s["status"] = "listed"
         elif base is None:
