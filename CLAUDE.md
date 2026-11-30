@@ -208,7 +208,8 @@
 - **技術分析 `tech`**（規格、裁定與待實機確認項正本 `docs/tech-levels.md`）：grep `// ================= 技術分析 tab`；
   `function techRender`／`async function techQuery`／`async function techFetch`；純函式 `tech-pure:begin`～`end`
   （總入口 `function techAnalyze`）。現貨（指數／個股／ETF）與期貨（TX／MTX）的支撐壓力價位；**資料即時查 FinMind**
-  （token 走 query、只在記憶體；切 tab 零請求、按查詢才發），不讀持股清單、不加 hash key。**使用者裁定本 tab 不標「未經回測」句、不訂
+  （token 走 query、只在記憶體；切 tab 零請求、按查詢才發），不讀持股清單、不加 hash key。加權指數當日 K 在 FinMind 發布前以
+  即時站定格檔暫補（`techProvFetch`，畫面標「盤後暫補」）。**使用者裁定本 tab 不標「未經回測」句、不訂
   到期日**（同檔 §1）。硬約束：不做綜合強度分數；支撐帶藍、壓力帶琥珀；CSS `.tech-*`。測試 `tests/test_tech_frontend.mjs`。
 
 存檔對應：「佈局」節同名各 tab 段（含口徑細節、實測與更正史）。
@@ -290,7 +291,8 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 | taiwan-stock-news | `data/social/index.json`＋單日檔 | social |
 | taiwan-stock-news | `daily-brief-card.json`（`top3`／`positioning`／`date`） | overview |
 | taiwan-flow-live-v2 | `data/twse_holidays.json` | 休市行事曆 |
-| taiwan-flow-live-v2 | `data/daysummary/latest.json`（`index`／`breadth`／`subs_top5`／`subs_bot3`／`tone`／`date`） | overview |
+| taiwan-flow-live-v2 | `data/daysummary/latest.json`（`index`／`breadth`／`subs_top5`／`subs_bot3`／`tone`／`date`） | overview；tech 盤後暫補（`index.tse.val\|hi\|lo\|amt_yi`） |
+| taiwan-flow-live-v2 | `data/intraday/<date>.json`（`date`、`series[].t\|idx`） | tech 盤後暫補的開盤價 |
 | taiwan-flow-live-v2 | `aetf/diff.json`（`stocks[].by`／`subs`／`etfs[].d1\|buy\|sell`／`primary_date`）、`morning.json`（`signals`／`recap.baseline_date`）、`chain_daily/series.json`、`classify.json`（`map[].p`） | `build_overview.py` |
 | taiwan-backtest | `aisc/universe.json`（`TW`／`US` 的 `{code,name}`、`version`／`tw_refreshed_at`／`frozen_at`）、`output/aisc/daily/latest.csv`（欄名 `market,code,name,date,close,ext,r5,r20,above60,slope60,…`） | pick2 |
 | taiwan-stock-iching | `data/web/latest.json`（`stocks[code].short\|swing\|mid.bs`、`date`） | pick2 |

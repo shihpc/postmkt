@@ -22,6 +22,14 @@
 | 外資未平倉（加權指數與期貨） | `TaiwanFuturesInstitutionalInvestors` | 約 2 年；加權指數用 TX |
 | 選擇權（加權指數與期貨） | `TaiwanOptionDaily`（TXO） | 最新資料日單日 |
 
+- **加權指數盤後暫補**（使用者 2026-11-30 裁定）：FinMind 的加權指數日資料晚間才發布（當日 15:50 實測 `TaiwanStockPrice` 與
+  `TaiwanVariousIndicators5Seconds` 都還沒有當日資料），查加權指數時另讀兩支同源檔補當日一根（`techProvFetch`／`techProvBar`）：
+  `../taiwan-flow-live-v2/data/daysummary/latest.json`（`date`、`index.tse.val／hi／lo／amt_yi`；台北 13:35 產出）與
+  `../taiwan-flow-live-v2/data/intraday/<date>.json`（`date`、`series[].t／idx`；約 14:40 產出，只用來取開盤，沒有就以收盤代替）。
+  條件：定格檔日期恰為 FinMind 最後一根的下一個交易日、數值自洽（低 ≤ 收 ≤ 高）；任一不符或讀不到就不補。畫面標「盤後暫補」並說明口徑。
+  口徑差異（2026-11-27 對照 FinMind）：收盤相同；高 39,473.25 對 39,495.41、低 38,893.89 對 38,890.53（分鐘取樣）；
+  開盤為第一筆分鐘值、非官方開盤價（該日差 184 點）；成交金額 6,536 億對 6,947 億（個股加總，約低 6%）。只補加權指數，櫃買與個股不補。
+
 - 切到本 tab 零請求；按「查詢」或點指數／期貨按鈕才發請求；切 K 線週期與區間不發請求。
 - 外資、選擇權、還原價任一失敗只降級該部分並在畫面說明；主資料失敗顯示一句話。
 - 代號由使用者手動輸入（白名單 `TECH_CODE_RE`），不讀持股清單。
