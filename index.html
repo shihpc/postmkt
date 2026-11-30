@@ -597,6 +597,13 @@
   .tech-mrow span{color:var(--muted);font-size:.8rem}.tech-mrow b{text-align:right}.tech-mrow i{font-style:normal;font-size:.76rem}
   .tech-pp{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center}
   .tech-pp span{display:block;font-size:.7rem;color:var(--muted)}.tech-pp b{font-size:.84rem;overflow-wrap:anywhere}
+  .tech-optn{display:block;margin:0 0 6px}
+  .tech-opt2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tech-opt2>*{min-width:0}
+  .tech-opth{font-weight:650;font-size:.84rem;border-bottom:1px solid var(--line);padding-bottom:2px;margin-bottom:2px}
+  .tech-optr{display:grid;grid-template-columns:1em 1fr auto;gap:2px 6px;align-items:baseline;padding:2px 0}
+  .tech-optr span{color:var(--muted);font-size:.72rem}.tech-optr i{font-style:normal;font-size:.76rem;color:var(--muted)}
+  .tech-optr em{grid-column:2 / 4;font-style:normal;font-size:.7rem;color:var(--muted);margin-top:-3px}
   .tech-note{margin:10px 2px}.tech-note p{margin:4px 0;line-height:1.6}
 </style>
 </head>
@@ -5637,22 +5644,37 @@ function techOptExpiry(ct){
   const first = new Date(Date.UTC(y, mo - 1, 1)), day = 1 + ((wd - first.getUTCDay() + 7) % 7) + (n - 1) * 7;
   const t = new Date(Date.UTC(y, mo - 1, day)); return t.getUTCMonth() === mo - 1 ? t.toISOString().slice(0, 10) : null;
 }
-// 選擇權最大未平倉：TaiwanOptionDaily（TXO）單日列 → 一般時段、**尚未到期**（到期日 > 資料日）的全部契約依履約價加總，
-// 買權只看履約價 ≥ 現價、賣權只看 ≤ 現價（價外側；價內殘留部位不代表上檔壓力或下檔支撐）。回 {n（契約數）, call:{k,oi}, put:{k,oi}}
+// 選擇權未平倉集中的履約價：TaiwanOptionDaily（TXO）單日列、一般時段。
+// 契約：只取**最近到期的一個契約**（通常是週選）與**最近到期的月契約**（兩者相同時只有一個）；到期日 ≤ 資料日者不計。
+// 履約價：買權只看 [現價, 現價×(1+TECH_OPT_RANGE)]、賣權只看 [現價×(1−TECH_OPT_RANGE), 現價]（遠價外的零星部位不具參考性）。
+// 兩個契約依履約價加總，兩側各回傳未平倉最大的前 TECH_OPT_TOP 個。回 {cts:[{ct,ex}], range, call:[{k,oi}], put:[{k,oi}]}
+const TECH_OPT_RANGE = 0.15, TECH_OPT_TOP = 3;
 function techOptOi(rows, date, price){
-  const call = new Map(), put = new Map(), cts = new Set();
+  if (!techDateOk(date) || !(price > 0)) return null;
+  const list = [], exp = new Map();
   for (const r of (Array.isArray(rows) ? rows : [])){
     if (!r || String(r.trading_session || "").trim() !== "position") continue;
-    const ct = String(r.contract_date == null ? "" : r.contract_date).trim(), ex = techOptExpiry(ct);
-    if (!ex || !(ex > date)) continue;
+    const ct = String(r.contract_date == null ? "" : r.contract_date).trim().toUpperCase();
+    if (!exp.has(ct)) exp.set(ct, techOptExpiry(ct));
+    const ex = exp.get(ct); if (!ex || !(ex > date)) continue;
     const cp = String(r.call_put || "").trim().toLowerCase(), k = techNum(r.strike_price), oi = techNum(r.open_interest);
-    if (!(k > 0) || !(oi > 0)) continue;
-    if (cp === "call" && k >= price){ call.set(k, (call.get(k) || 0) + oi); cts.add(ct); }
-    else if (cp === "put" && k <= price){ put.set(k, (put.get(k) || 0) + oi); cts.add(ct); }
+    if (!(k > 0) || !(oi > 0) || (cp !== "call" && cp !== "put")) continue;
+    list.push({ ct, ex, cp, k, oi });
   }
-  const top = m => { let b = null; for (const [k, oi] of m) if (!b || oi > b.oi || (oi === b.oi && Math.abs(k - price) < Math.abs(b.k - price))) b = { k, oi }; return b; };
+  if (!list.length) return null;
+  const byEx = (a, b) => a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.ct < b.ct ? -1 : a.ct > b.ct ? 1 : 0;
+  const all = [...new Map(list.map(x => [x.ct, { ct: x.ct, ex: x.ex }])).values()].sort(byEx);
+  const near = all[0], mon = all.find(c => /^\d{6}$/.test(c.ct));
+  const cts = mon && mon.ct !== near.ct ? [near, mon] : [near], use = new Set(cts.map(c => c.ct));
+  const call = new Map(), put = new Map(), hi = price * (1 + TECH_OPT_RANGE), lo = price * (1 - TECH_OPT_RANGE);
+  for (const x of list){
+    if (!use.has(x.ct)) continue;
+    if (x.cp === "call" && x.k >= price && x.k <= hi) call.set(x.k, (call.get(x.k) || 0) + x.oi);
+    else if (x.cp === "put" && x.k <= price && x.k >= lo) put.set(x.k, (put.get(x.k) || 0) + x.oi);
+  }
+  const top = m => [...m].map(([k, oi]) => ({ k, oi })).sort((a, b) => b.oi - a.oi || Math.abs(a.k - price) - Math.abs(b.k - price)).slice(0, TECH_OPT_TOP);
   const c = top(call), p = top(put);
-  return (c || p) ? { n: cts.size, call: c, put: p } : null;
+  return (c.length || p.length) ? { cts, range: TECH_OPT_RANGE, call: c, put: p } : null;
 }
 // 外資期貨淨未平倉序列：TaiwanFuturesInstitutionalInvestors 列 → [{d, net（口）}]（多方未平倉－空方未平倉）
 function techForeign(rows, fid){
@@ -5749,8 +5771,8 @@ function techAnalyze(daily, opts){
   if (pp){ for (const [key, nm] of [["r2", "壓力二"], ["r1", "壓力一"], ["p", "軸心"], ["s1", "支撐一"], ["s2", "支撐二"]]) lv.push({ p: pp[key], kind: "pp", label: `樞軸點${nm}` }); }
   // 10 選擇權最大未平倉（僅大盤／台指期）
   if (o.opt){
-    if (o.opt.call) lv.push({ p: o.opt.call.k, kind: "opt", label: `買權最大未平倉（價外，${techFmt(o.opt.call.oi, 0)} 口）` });
-    if (o.opt.put) lv.push({ p: o.opt.put.k, kind: "opt", label: `賣權最大未平倉（價外，${techFmt(o.opt.put.oi, 0)} 口）` });
+    for (const [arr, nm] of [[o.opt.call, "買權"], [o.opt.put, "賣權"]]) (arr || []).forEach((x, i) =>
+      lv.push({ p: x.k, kind: "opt", label: `${nm}未平倉第 ${i + 1} 大（${techFmt(x.oi, 0)} 口）` }));
   }
   // 11 夜盤高低（期貨；最近一筆帶夜盤的日 K）
   let night = null;
@@ -5954,7 +5976,7 @@ function techNotesHtml(d){
     + `<p>均線、樞軸點、整數關卡以日線計算；轉折高低、黃金分割、缺口、爆量 K 棒依所選 K 線週期；分價成交與錨定均價用所選區間內的日線。分價成交是把每根日 K 的${fut ? "名目金額（口數×收盤×契約乘數）" : "成交金額"}平均攤在當日高低之間的近似，不是逐筆分價資料。</p>`
     + (fut ? `<p>期貨為近月連續日 K（一般交易時段，每日取成交量最大的月契約）；換月日不判缺口，但轉折與均線仍含換月價差。夜盤高低取 FinMind 同日期列的盤後時段，即該日日盤開盤前的那一段夜盤（前一晚至當日清晨）。資料最多 2 年，不計十年線。</p>`
            : `<p>個股價位以還原價計算（最新一根等於原始價、歷史回溯調整），因此歷史價位與當時看盤軟體的原始價不同。十年線＝2400 日均線，上市未滿 2400 個交易日不顯示。加權指數的當日日 K 在 FinMind 發布前（通常要到晚間）以家族即時站的收盤定格檔暫補一根，畫面會標「盤後暫補」；其高低、開盤與成交金額與官方值略有出入，樞軸點與當日相關價位會隨官方值發布而微調。</p>`)
-    + `<p>外資淨未平倉＝外資多方未平倉口數減空方未平倉口數（FinMind 期貨三大法人），只用於加權指數與期貨（櫃買指數不套用），屬描述，不改變價位歸類。選擇權最大未平倉為一般時段、尚未到期的全部契約依履約價加總，買權只看現價以上、賣權只看現價以下的履約價（到期日以第幾個週三／週五推算，未計假日順延）。</p>`
+    + `<p>外資淨未平倉＝外資多方未平倉口數減空方未平倉口數（FinMind 期貨三大法人），只用於加權指數與期貨（櫃買指數不套用），屬描述，不改變價位歸類。選擇權只取最近到期的一個契約與最近到期的月契約（一般時段），兩者依履約價加總；買權只看現價以上 15% 內、賣權只看現價以下 15% 內，兩側各列未平倉前 3 大履約價（到期日以第幾個週三／週五推算，未計假日順延）。口數相近代表部位分散，單一履約價的參考性較低。</p>`
     + `<p>以上均無回測依據。</p></details>`;
 }
 function techRender(){
@@ -5999,9 +6021,15 @@ function techRender(){
             : `<div class="tech-na">無資料</div>`) + `</div>`;
       }
       // 選擇權
-      if (d.futId) h += `<div class="tech-card"><div class="tech-ttl">臺指選擇權最大未平倉` + (d.opt ? `<span class="tech-sub">資料日 ${esc(d.optDate)}・未到期 ${d.opt.n} 個契約合計</span>` : "") + `</div>`
-        + (d.opt ? `<div class="tech-kv"><span>買權</span><b>${esc(techFmt(d.opt.call && d.opt.call.k, 0))}</b><span class="tech-sub">${esc(techFmt(d.opt.call && d.opt.call.oi, 0))} 口（履約價在現價之上者）</span></div>`
-            + `<div class="tech-kv"><span>賣權</span><b>${esc(techFmt(d.opt.put && d.opt.put.k, 0))}</b><span class="tech-sub">${esc(techFmt(d.opt.put && d.opt.put.oi, 0))} 口（履約價在現價之下者）</span></div>` : `<div class="tech-na">無資料</div>`) + `</div>`;
+      if (d.futId){
+        const md2 = x => x.slice(5).replace("-", "/");
+        const side = (nm, arr, note) => `<div class="tech-optc"><div class="tech-opth">${nm}<span class="tech-sub">${note}</span></div>`
+          + (arr && arr.length ? arr.map((x, i) => `<div class="tech-optr"><span>${i + 1}</span><b>${esc(techFmt(x.k, 0))}</b><i>${esc(techFmt(x.oi, 0))} 口</i><em>${esc(techPct(x.k / A.price * 100 - 100))}</em></div>`).join("")
+              : `<div class="tech-na">範圍內無未平倉</div>`) + `</div>`;
+        h += `<div class="tech-card"><div class="tech-ttl">臺指選擇權未平倉前 ${TECH_OPT_TOP} 大履約價` + (d.opt ? `<span class="tech-sub">資料日 ${esc(d.optDate)}</span>` : "") + `</div>`
+          + (d.opt ? `<div class="tech-sub tech-optn">契約 ${d.opt.cts.map(c => esc(c.ct) + "（" + esc(md2(c.ex)) + " 到期）").join("＋")}合計；只看現價上下 ${Math.round(d.opt.range * 100)}% 內</div>`
+              + `<div class="tech-opt2">` + side("買權", d.opt.call, "現價之上") + side("賣權", d.opt.put, "現價之下") + `</div>` : `<div class="tech-na">無資料</div>`) + `</div>`;
+      }
       // 均線表
       h += `<div class="tech-card"><div class="tech-ttl">均線<span class="tech-sub">日線收盤的簡單平均</span></div><div class="tech-mas">`
         + A.mas.map(m => `<div class="tech-mrow"><span>${esc(m.nm)}</span><b>${esc(techFmt(m.v))}</b>` + (m.v == null ? `<i class="mut">資料不足 ${m.n} 日</i>` : `<i class="${techCls(A.price - m.v)}">現價${A.price >= m.v ? "在上" : "在下"} ${esc(techPct(A.price / m.v * 100 - 100))}</i>`) + `</div>`).join("") + `</div></div>`;
