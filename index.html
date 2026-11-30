@@ -543,6 +543,62 @@
     .stk-links a{font-size:.74rem;padding:5px 8px}
     footer{margin-top:20px;font-size:.72rem}
   }
+  /* 技術分析 tab（2026-11-30，規格 docs/tech-levels.md）：支撐帶藍、壓力帶琥珀（刻意不用漲跌的紅綠）；
+     漲跌著色只沿用既有 .up/.down；全部 .tech-* 前綴避免撞名。 */
+  .tech-label{display:inline-block;font-size:.86rem;font-weight:700;color:var(--txt);border:1px solid var(--txt);border-radius:8px;padding:3px 10px;margin:8px 0 2px}
+  .tech-q{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+  .tech-in{background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:6px 9px;font-size:.9rem;width:9.5em;max-width:100%}
+  .tech-idx{background:var(--chip);border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:6px 11px;font-size:.82rem;cursor:pointer}
+  .tech-idx.active{color:var(--txt);border-color:var(--accent);font-weight:650}
+  .tech-row2{display:flex;flex-wrap:wrap;gap:0 14px}
+  .tech-empty,.tech-na{color:var(--muted);font-size:.84rem;margin:12px 2px}
+  .tech-warn{font-size:.78rem;color:#e0b341;margin:4px 2px}
+  .tech-badges{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+  .tech-badge{display:inline-block;font-size:.7rem;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .tech-sum,.tech-card,.tech-chart,.tech-col{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;font-size:.84rem;line-height:1.6;min-width:0}
+  .tech-name{font-weight:700;font-size:.95rem}
+  .tech-pxrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+  .tech-pxrow>b{font-size:1.5rem}
+  .tech-sub{color:var(--muted);font-size:.74rem;font-weight:400;margin-left:6px}
+  .tech-near{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .tech-near>div{border-radius:10px;padding:8px 10px;min-width:0;display:flex;flex-direction:column}
+  .tech-near span{font-size:.74rem;color:var(--muted)}
+  .tech-near b{font-size:1.12rem;overflow-wrap:anywhere}
+  .tech-near i{font-style:normal;font-size:.74rem;color:var(--muted)}
+  .tech-ns{border:1px solid #3b82c4;background:rgba(79,156,255,.10)}
+  .tech-nr{border:1px solid #c98a1b;background:rgba(224,163,65,.10)}
+  .tech-atnote{font-size:.76rem;color:var(--muted);margin-top:6px}
+  .tech-chart{padding:8px 6px}
+  .tech-svg{display:block;width:100%;height:auto}
+  .tech-ku{stroke:#ef5b5b;fill:#ef5b5b;stroke-width:1}.tech-kd{stroke:#2fbf71;fill:#2fbf71;stroke-width:1}
+  .tech-zs{fill:rgba(79,156,255,.22);background:rgba(79,156,255,.5)}.tech-zr{fill:rgba(224,163,65,.24);background:rgba(224,163,65,.6)}.tech-za{fill:rgba(138,160,192,.22)}
+  .tech-zt{font-size:11px}.tech-zst{fill:#7db5ff}.tech-zrt{fill:#e8b55a}.tech-zat{fill:var(--muted)}
+  .tech-pf{fill:rgba(138,160,192,.45);background:rgba(138,160,192,.6)}
+  .tech-ma{fill:none;stroke-width:1.1}.tech-m20{stroke:#f2d15c;background:#f2d15c}.tech-m60{stroke:#c084fc;background:#c084fc}.tech-m240{stroke:#5eead4;background:#5eead4}
+  .tech-px{stroke:var(--txt);stroke-width:.8;stroke-dasharray:4 3}
+  .tech-ax{stroke:var(--line);stroke-width:1}.tech-fo{fill:none;stroke:var(--accent);stroke-width:1.3}
+  .tech-tk{fill:var(--muted);font-size:10.5px}
+  .tech-leg{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.7rem;color:var(--muted);padding:4px 6px 0}
+  .tech-sw{display:inline-block;width:14px;height:6px;border-radius:2px;margin-right:3px;vertical-align:middle}
+  .tech-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 10px}
+  .tech-ttl{font-weight:700;font-size:.92rem;margin-bottom:6px}
+  .tech-z{border-left:3px solid var(--line);padding:5px 0 5px 9px;margin:6px 0}
+  .tech-z.tech-s{border-left-color:#3b82c4}.tech-z.tech-r{border-left-color:#c98a1b}
+  .tech-zh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+  .tech-zh b{font-size:1.02rem}.tech-zd{font-size:.82rem}.tech-zn{font-size:.72rem;color:var(--muted)}
+  .tech-zk{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}
+  .tech-zk i{font-style:normal;font-size:.7rem;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 5px}
+  .tech-zdt,.tech-more,.tech-note{font-size:.76rem;color:var(--muted)}
+  .tech-zdt summary,.tech-more summary,.tech-note summary{cursor:pointer}
+  .tech-zdt div{overflow-wrap:anywhere;padding-left:4px}
+  .tech-kv{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:2px 0}
+  .tech-kv>span:first-child{color:var(--muted);font-size:.76rem;min-width:2.6em}
+  .tech-kv em{font-style:normal;font-size:.8rem}
+  .tech-mas .tech-mrow{display:grid;grid-template-columns:4.6em 6.2em 1fr;gap:6px;align-items:baseline;padding:2px 0;border-top:1px solid var(--line)}
+  .tech-mrow span{color:var(--muted);font-size:.8rem}.tech-mrow b{text-align:right}.tech-mrow i{font-style:normal;font-size:.76rem}
+  .tech-pp{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center}
+  .tech-pp span{display:block;font-size:.7rem;color:var(--muted)}.tech-pp b{font-size:.84rem;overflow-wrap:anywhere}
+  .tech-note{margin:10px 2px}.tech-note p{margin:4px 0;line-height:1.6}
 </style>
 </head>
 <body>
@@ -581,7 +637,7 @@ const TABS = [
   ["aetf","主動ETF"],["lending","融借券"],["daytrade","當沖"],
   ["block","鉅額"],["oddlot","零股"],["broker","分點"],["mktbal","大盤餘額"],
   ["rrgd","輪動雷達"],["screen","選股"],["pick2","選股二"],["mychg","持股異動"],["diag","持股診斷"],
-  ["chipradar","籌碼雷達"],["social","社群聲量"],["sentiment","市場情緒"],["revenue","月營收"],["dates","日期"],
+  ["chipradar","籌碼雷達"],["social","社群聲量"],["sentiment","市場情緒"],["revenue","月營收"],["tech","技術分析"],["dates","日期"],
 ];
 const SUBS = {
   overview:"市場總覽：市場中心的每日一頁。上半「盤勢七項」為既有資料的描述性彙整（當日總結／三大法人／外資台指期／市場情緒／大盤餘額，另附 AI 文字的盤勢綜合研判與晨報重點），每項自帶資料日；下半「類股交集」「個股交集」列出同時出現在多個資金流入清單的產業與個股，依出現清單數排序——此排序無回測依據，AI 研判，未經回測，非保證。交集表可切換「資金流入側／資金流出側」（預設流入側）。",
@@ -603,6 +659,7 @@ const SUBS = {
   social:"社群聲量：PTT Stock 板每日提及各股的篇數、推噓數與作者態度（AI 判讀），並依情緒＋千張大戶雙確認給規則式建議。AI 研判，未經回測，非保證。",
   sentiment:"市場情緒：臺指 VIX、臺指選擇權 Put/Call 比（未平倉／成交量）、小台散戶多空比三項交易行為類指標（資料源 taiwan-flows，FinMind 每交易日盤後）。各卡列最新值與資料日、與前一筆差、近 60 筆有值資料（缺值日跳過，跨度可能多於 60 個交易日）的百分位與均值、全部歷史折線。純現況描述，非買賣訊號；無回測依據。",
   revenue:"月營收：科技／半導體股票池（約 150 檔、非全市場）上月營收與預期的比較——預期分 A 公司財測、B 出處明確的外資預估、C 模型推估三層，依驚喜%分為高預期仍Beat／低預期仍Miss／Beat／Miss／符合，並列次產業年增率變化。每月 11–16 日更新。AI 研判，未經回測，非保證。",
+  tech:"技術分析：現貨（加權／櫃買指數、上市櫃個股與 ETF）與期貨（台指期／小台）的支撐與壓力價位。以轉折高低點、黃金分割、均線（含十年線）、跳空缺口、分價成交金額、爆量 K 棒、錨定成交均價、整數關卡、樞軸點、選擇權最大未平倉分別算出價位後合併成區間，並列外資期貨淨未平倉。資料為即時查詢 FinMind（token 自備、只在本分頁記憶體），按「查詢」才發請求。AI 研判，未經回測，非保證。",
   diag:"持股診斷：輸入持股後逐檔彙整籌碼／價量／題材／基本面／系統五面向事實與紅黃綠風險燈號，附近3日新聞命中與可選的 AI 解讀（按了才呼叫、token 自備）。證據彙整工具、非投資建議，不輸出買賣指令；持股資料僅存於本機瀏覽器（localStorage），不上傳任何伺服器。素材庫每交易日約 22:10 更新（全市場通用資料）。",
 };
 const V2_BASE = "https://raw.githubusercontent.com/shihpc/taiwan-flow-live-v2/main/data/aetf";
@@ -2007,7 +2064,7 @@ function renderStats(){
     const dg = state.diag;
     el.innerHTML = dg ? `<div class="stat">素材庫資料日 <b>${esc(dg.date||"—")}</b></div>`
       + `<div class="stat"><b>${dg.n||0}</b> 檔</div>` : "";
-  } else if (state.tab === "overview" || state.tab === "dates" || state.tab === "chipradar" || state.tab === "social" || state.tab === "sentiment" || state.tab === "pick2" || state.tab === "revenue"){
+  } else if (state.tab === "overview" || state.tab === "dates" || state.tab === "chipradar" || state.tab === "social" || state.tab === "sentiment" || state.tab === "pick2" || state.tab === "revenue" || state.tab === "tech"){
     // dates：本身就是各源日期總覽；籌碼雷達／社群聲量：頁內每段自帶自己的資料日徽章，不借用 postmkt 的資料日
     el.innerHTML = "";  // 本 tab 本身就是各源日期總覽，不重複顯示單一資料日
   } else {
@@ -2045,6 +2102,8 @@ function render(){
   else if (state.tab === "sentiment") sentRender();
   // 月營收（2026-11-12）：data/revenue/index.json 與月份檔只在切到本 tab 時才抓（revRender 內 revEnsure），首屏零新增請求
   else if (state.tab === "revenue") revRender();
+  // 技術分析（2026-11-30）：切到本 tab 零請求；按「查詢」才打 FinMind（techQuery）
+  else if (state.tab === "tech") techRender();
   // 市場總覽（2026-11-12）：盤勢七項的各來源檔與 data/overview/latest.json 只在切到本 tab 時才抓（ovRender 內 ovEnsure），首屏零新增請求
   else if (state.tab === "overview") ovRender();
   // insight 的標題資料日與五個盤後 tab 都吃 state.pm；summary／diag 不需要（各自的一鍵流程再 await ensure*）
@@ -5336,6 +5395,599 @@ function renderScreen(){
     + `EPS預估家數(明年)＝明年度預估的樣本數；評等分布的來源樣本與 EPS 家數不同源，不可互相換算；`
     + `營收YoY／連N月／PER-TTM 取自持股診斷素材庫口徑。點欄位表頭可排序。</div>`;
 }
+
+// ================= 技術分析 tab（tech，2026-11-30 新增；第 21 個 tab，排在「月營收」之後；規格與驗收條件 docs/tech-levels.md）=================
+// 現貨（加權／櫃買指數、上市櫃個股與 ETF）與期貨（台指期 TX／小台 MTX）的支撐與壓力價位。
+// 資料：前端以使用者自備的 FinMind token 即時查詢（比照分點 tab 的 fetchTDR：token 走 query、只在記憶體），
+// 只在按「查詢」時才發請求；切到本 tab 本身零請求。CSP 未改（api.finmindtrade.com 既有）。
+// 使用者 2026-11-30 裁定：不回測、先上線 → 畫面逐字標 TECH_LABEL（docs/unbacktested.md 登錄到期日）。
+// 外來字串一律 esc()；數值一律 techNum()／techFmt()；CSS 全部 .tech-* 前綴；不加 hash key；
+// 代號由使用者手動輸入，**不讀持股清單**（持股代號不進任何網路請求的約定不變）。
+const TECH_API = "https://api.finmindtrade.com/api/v4/data";
+// ---- tech-pure:begin（純函式，tests/test_tech_frontend.mjs 以 node 抽出來測，勿依賴 DOM）----
+const TECH_LABEL = "AI 研判，未經回測，非保證";
+const TECH_CODE_RE = /^\d{4}[0-9A-Z]{0,2}$/;
+const TECH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TECH_INDEX = { TAIEX: "加權指數", TPEx: "櫃買指數" };
+const TECH_FUT = { TX: { name: "臺股期貨（大台）", mult: 200 }, MTX: { name: "小型臺指期貨", mult: 50 } };
+// 均線：[日數, 俗稱]；十年線＝2400 日（使用者 2026-11-30 指定納入）
+const TECH_MAS = [[5, "5日線"], [10, "10日線"], [20, "月線"], [60, "季線"], [120, "半年線"], [240, "年線"], [2400, "十年線"]];
+const TECH_SPANS = [["6m", "6月", 120], ["1y", "1年", 240], ["2y", "2年", 480], ["5y", "5年", 1200]];
+const TECH_PERIODS = [["D", "日K"], ["W", "週K"], ["M", "月K"]];
+const TECH_FIB = [0.382, 0.5, 0.618];
+const TECH_KIND = { swing: "轉折高低", fib: "黃金分割", ma: "均線", gap: "缺口", vp: "分價成交", big: "爆量K棒", vwap: "錨定均價", round: "整數關卡", pp: "樞軸點", opt: "選擇權未平倉", night: "夜盤高低" };
+function techNum(v){ if (v == null || v === "" || typeof v === "boolean") return null; const n = Number(v); return Number.isFinite(n) ? n : null; }
+function techFmt(v, dp){
+  const n = techNum(v); if (n == null) return "—";
+  const d = dp == null ? (Math.abs(n) >= 1000 ? 0 : Math.abs(n) >= 100 ? 1 : 2) : dp;
+  return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function techSigned(v, dp){ const n = techNum(v); if (n == null) return "—"; return (n > 0 ? "+" : n < 0 ? "−" : "") + techFmt(Math.abs(n), dp); }
+function techPct(v){ const n = techNum(v); return n == null ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%"; }
+// 金額（元）→ 億元字串
+function techYi(v){ const n = techNum(v); return n == null ? "—" : techFmt(n / 1e8, n / 1e8 >= 100 ? 0 : 1) + " 億"; }
+function techCls(v){ return v > 0 ? "up" : v < 0 ? "down" : "mut"; }
+function techDateOk(d){ return typeof d === "string" && TECH_DATE_RE.test(d); }
+// 現貨：FinMind TaiwanStockPrice 列 → bars（升序、同日取最後一筆；四價任一缺或 ≤0 的列丟棄）
+// a＝成交金額（元，Trading_money；缺或 ≤0 記 null）；v＝成交股數
+function techBarsStock(rows){
+  const m = new Map();
+  for (const r of (Array.isArray(rows) ? rows : [])){
+    if (!r || !techDateOk(r.date)) continue;
+    const o = techNum(r.open), h = techNum(r.max), l = techNum(r.min), c = techNum(r.close);
+    if (!(o > 0 && h > 0 && l > 0 && c > 0)) continue;
+    const a = techNum(r.Trading_money), v = techNum(r.Trading_Volume);
+    m.set(r.date, { d: r.date, o, h: Math.max(h, o, c), l: Math.min(l, o, c), c, v: v > 0 ? v : null, a: a > 0 ? a : null });
+  }
+  return [...m.values()].sort((x, y) => x.d < y.d ? -1 : 1);
+}
+// 還原：以「還原收盤÷原始收盤」為逐日係數，再除以最末日係數，使最新一根＝原始價、歷史回溯調整。
+// 回傳 {bars, n（套用到的日數）, changed（係數曾偏離 1 的日數）}；adjRows 空或對不上 → 原樣回傳、n=0。
+function techAdjust(bars, adjRows){
+  const f = new Map();
+  for (const r of (Array.isArray(adjRows) ? adjRows : [])){ const c = techNum(r && r.close); if (r && techDateOk(r.date) && c > 0) f.set(r.date, c); }
+  if (!bars.length || !f.size) return { bars, n: 0, changed: 0 };
+  let last = null; const fac = bars.map(b => { const ac = f.get(b.d); if (ac != null) last = ac / b.c; return last; });
+  const fl = fac[fac.length - 1];
+  if (!(fl > 0)) return { bars, n: 0, changed: 0 };
+  let n = 0, changed = 0;
+  const out = bars.map((b, i) => {
+    const g = fac[i] == null ? null : fac[i] / fl;
+    if (g == null) return b;
+    n++; if (Math.abs(g - 1) > 1e-6) changed++;
+    return { ...b, o: b.o * g, h: b.h * g, l: b.l * g, c: b.c * g, rc: b.c };
+  });
+  return { bars: out, n, changed };
+}
+// 期貨：FinMind TaiwanFuturesDaily 列 → 近月連續日 K（一般交易時段）。
+// 每日取「月契約（contract_date 為 6 位數字）中成交量最大者」；roll＝與前一日所選契約不同（換月日，缺口判定會跳過）。
+// v＝口數；a＝名目金額（口數×收盤×mult，元）；oi＝當日全部月契約未平倉合計；nh／nl＝同日期列、同契約的盤後時段高低。
+function techBarsFut(rows, mult){
+  const day = new Map();
+  for (const r of (Array.isArray(rows) ? rows : [])){
+    if (!r || !techDateOk(r.date)) continue;
+    const ct = String(r.contract_date == null ? "" : r.contract_date).trim();
+    if (!/^\d{6}$/.test(ct)) continue;
+    const sess = String(r.trading_session || "").trim();
+    let e = day.get(r.date); if (!e){ e = { pos: [], nt: [] }; day.set(r.date, e); }
+    (sess === "after_market" ? e.nt : e.pos).push({ ct, o: techNum(r.open), h: techNum(r.max), l: techNum(r.min), c: techNum(r.close), v: techNum(r.volume), oi: techNum(r.open_interest) });
+  }
+  const out = []; let prev = null;
+  for (const d of [...day.keys()].sort()){
+    const e = day.get(d);
+    const ok = e.pos.filter(x => x.o > 0 && x.h > 0 && x.l > 0 && x.c > 0 && x.v > 0);
+    if (!ok.length) continue;
+    const m = ok.reduce((p, x) => (x.v > p.v || (x.v === p.v && x.ct < p.ct)) ? x : p);
+    const oi = e.pos.reduce((s, x) => s + (x.oi > 0 ? x.oi : 0), 0);
+    const n = e.nt.find(x => x.ct === m.ct && x.h > 0 && x.l > 0);
+    const b = { d, o: m.o, h: Math.max(m.h, m.o, m.c), l: Math.min(m.l, m.o, m.c), c: m.c, v: m.v, a: m.v * m.c * mult, oi: oi > 0 ? oi : null, ct: m.ct, roll: !!(prev && prev !== m.ct) };
+    if (n){ b.nh = n.h; b.nl = n.l; }
+    out.push(b); prev = m.ct;
+  }
+  return out;
+}
+// 週／月 K 合成（由日 bars）；d＝該期最後一個交易日
+function techWeekKey(d){ const t = new Date(d + "T00:00:00Z"); const wd = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - wd); return t.toISOString().slice(0, 10); }
+function techAgg(bars, per){
+  if (per !== "W" && per !== "M") return bars;
+  const out = []; let key = null, cur = null;
+  for (const b of bars){
+    const k = per === "M" ? b.d.slice(0, 7) : techWeekKey(b.d);
+    if (k !== key){ key = k; cur = { d: b.d, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, a: b.a, roll: !!b.roll }; out.push(cur); }
+    else { cur.d = b.d; cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c;
+      cur.v = b.v == null ? cur.v : (cur.v || 0) + b.v; cur.a = b.a == null ? cur.a : (cur.a || 0) + b.a; cur.roll = cur.roll || !!b.roll; }
+  }
+  return out;
+}
+// 權重：成交金額優先；沒有金額時退成交量×均價；都沒有回 0
+function techW(b){ if (b.a > 0) return b.a; if (b.v > 0) return b.v * (b.h + b.l + b.c) / 3; return 0; }
+// 簡單移動平均序列（不足 n 根為 null）
+function techSmaSeries(bars, n){
+  const out = new Array(bars.length).fill(null); let s = 0;
+  for (let i = 0; i < bars.length; i++){ s += bars[i].c; if (i >= n) s -= bars[i - n].c; if (i >= n - 1) out[i] = s / n; }
+  return out;
+}
+function techSma(bars, n){ if (bars.length < n) return null; let s = 0; for (let i = bars.length - n; i < bars.length; i++) s += bars[i].c; return s / n; }
+function techAtr(bars, n){
+  const k = n || 14; if (bars.length < 2) return null;
+  const st = Math.max(1, bars.length - k); let s = 0, c = 0;
+  for (let i = st; i < bars.length; i++){ const p = bars[i - 1].c; s += Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - p), Math.abs(bars[i].l - p)); c++; }
+  return c ? s / c : null;
+}
+// 轉折高低點：左右各 k 根都不高於（不低於）它；回傳 [{i,d,t:"H"|"L",p}]
+function techSwings(bars, k){
+  const out = [];
+  for (let i = k; i < bars.length - k; i++){
+    let hi = true, lo = true;
+    for (let j = i - k; j <= i + k; j++){ if (j === i) continue; if (bars[j].h > bars[i].h || (j < i && bars[j].h === bars[i].h)) hi = false; if (bars[j].l < bars[i].l || (j < i && bars[j].l === bars[i].l)) lo = false; }
+    if (hi) out.push({ i, d: bars[i].d, t: "H", p: bars[i].h });
+    if (lo) out.push({ i, d: bars[i].d, t: "L", p: bars[i].l });
+  }
+  return out;
+}
+// 區間極值與黃金分割：低點在前＝上漲段（回撤，自高點往下算）；高點在前＝下跌段（反彈，自低點往上算）
+function techFib(bars){
+  if (bars.length < 2) return null;
+  let ih = 0, il = 0;
+  for (let i = 1; i < bars.length; i++){ if (bars[i].h > bars[ih].h) ih = i; if (bars[i].l < bars[il].l) il = i; }
+  const hi = bars[ih].h, lo = bars[il].l; if (!(hi > lo)) return null;
+  const up = il < ih;
+  return { up, ih, il, hi, lo, hd: bars[ih].d, ld: bars[il].d,
+    levels: TECH_FIB.map(r => ({ r, p: up ? hi - (hi - lo) * r : lo + (hi - lo) * r })) };
+}
+// 未回補跳空缺口：minSize 以下不列；換月日（roll）跳過。回傳尚未回補的剩餘區間
+function techGaps(bars, minSize){
+  const out = [], ms = minSize || 0;
+  for (let i = 1; i < bars.length; i++){
+    if (bars[i].roll) continue;
+    const p = bars[i - 1], b = bars[i];
+    if (b.l > p.h){
+      let lo = p.h, hi = b.l;
+      for (let j = i + 1; j < bars.length && hi > lo; j++) hi = Math.min(hi, bars[j].l);
+      if (hi - lo > ms) out.push({ i, d: b.d, dir: "up", lo, hi });
+    } else if (b.h < p.l){
+      let lo = b.h, hi = p.l;
+      for (let j = i + 1; j < bars.length && hi > lo; j++) lo = Math.max(lo, bars[j].h);
+      if (hi - lo > ms) out.push({ i, d: b.d, dir: "down", lo, hi });
+    }
+  }
+  return out;
+}
+// 分價成交（以日 K 近似）：每根的權重平均攤在它的高低區間；POC＝最大量格；價值區＝自 POC 向兩側擴到 70%；nodes＝其餘局部高峰
+function techProfile(bars, nb){
+  const n = nb || 40; if (!bars.length) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const b of bars){ if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
+  if (!(hi > lo)) return null;
+  const step = (hi - lo) / n, bins = new Array(n).fill(0); let total = 0;
+  const idx = p => Math.min(n - 1, Math.max(0, Math.floor((p - lo) / step)));
+  for (const b of bars){
+    const w = techW(b); if (!(w > 0)) continue; total += w;
+    const i0 = idx(b.l), i1 = idx(b.h);
+    if (i0 === i1 || !(b.h > b.l)){ bins[i0] += w; continue; }
+    for (let i = i0; i <= i1; i++){
+      const ov = Math.min(b.h, lo + (i + 1) * step) - Math.max(b.l, lo + i * step);
+      if (ov > 0) bins[i] += w * ov / (b.h - b.l);
+    }
+  }
+  if (!(total > 0)) return null;
+  let ip = 0; for (let i = 1; i < n; i++) if (bins[i] > bins[ip]) ip = i;
+  let a = ip, z = ip, acc = bins[ip];
+  while (acc < total * 0.7 && (a > 0 || z < n - 1)){
+    const dn = a > 0 ? bins[a - 1] : -1, up = z < n - 1 ? bins[z + 1] : -1;
+    if (up >= dn){ z++; acc += bins[z]; } else { a--; acc += bins[a]; }
+  }
+  const mean = total / n, nodes = [];
+  for (let i = 0; i < n; i++){
+    if (i === ip || bins[i] < mean * 1.5) continue;
+    if ((i === 0 || bins[i] >= bins[i - 1]) && (i === n - 1 || bins[i] > bins[i + 1])) nodes.push({ p: lo + (i + 0.5) * step, w: bins[i], share: bins[i] / total });
+  }
+  nodes.sort((x, y) => y.w - x.w);
+  return { lo, hi, step, bins, total, poc: lo + (ip + 0.5) * step, pocShare: bins[ip] / total, val: lo + a * step, vah: lo + (z + 1) * step, nodes: nodes.slice(0, 4) };
+}
+// 區間 [lo,hi] 佔分價成交的比例（0–1）
+function techProfileShare(pf, lo, hi){
+  if (!pf || !(hi >= lo)) return null; let s = 0;
+  for (let i = 0; i < pf.bins.length; i++){
+    const b0 = pf.lo + i * pf.step, b1 = b0 + pf.step, ov = Math.min(hi, b1) - Math.max(lo, b0);
+    if (ov > 0) s += pf.bins[i] * Math.min(1, ov / pf.step);
+  }
+  return s / pf.total;
+}
+// 爆量 K 棒：權重 ≥ 前 20 根均值 × mult，且實體 ≥ 全距一半。長紅取低點、長黑取高點
+function techBig(bars, mult){
+  const m = mult || 2, out = [];
+  for (let i = 20; i < bars.length; i++){
+    let s = 0; for (let j = i - 20; j < i; j++) s += techW(bars[j]);
+    const avg = s / 20, w = techW(bars[i]), b = bars[i];
+    if (!(avg > 0) || w < avg * m) continue;
+    const rng = b.h - b.l; if (!(rng > 0) || Math.abs(b.c - b.o) < rng * 0.5) continue;
+    const up = b.c > b.o;
+    out.push({ i, d: b.d, up, p: up ? b.l : b.h, x: w / avg });
+  }
+  return out;
+}
+// 錨定成交均價：自 i0 起以權重加權的均價（高低收平均）
+function techAvwap(bars, i0){
+  let sw = 0, sp = 0;
+  for (let i = Math.max(0, i0); i < bars.length; i++){ const w = techW(bars[i]); sw += w; sp += w * (bars[i].h + bars[i].l + bars[i].c) / 3; }
+  return sw > 0 ? sp / sw : null;
+}
+// 整數關卡：取 {1,2,5}×10^k 中間距不超過現價 2.5% 的最大者，回傳現價下、上各一檔
+function techRound(price){
+  if (!(price > 0)) return null;
+  let step = null;
+  for (let k = 6; k >= -2 && step == null; k--) for (const m of [5, 2, 1]){ const s = m * Math.pow(10, k); if (s / price <= 0.025){ step = s; break; } }
+  if (step == null) return null;
+  const dn = Math.floor(price / step) * step, r = v => Math.round(v / step) * step;
+  return { step, below: r(dn === price ? dn - step : dn), above: r(dn + step) };
+}
+// 樞軸點（由一根已完成的日 K）
+function techPivot(b){
+  if (!b) return null; const p = (b.h + b.l + b.c) / 3, rg = b.h - b.l;
+  return { d: b.d, p, r1: 2 * p - b.l, s1: 2 * p - b.h, r2: p + rg, s2: p - rg };
+}
+// 選擇權最大未平倉：TaiwanOptionDaily（TXO）單日列 → 一般時段、最近月契約的買權／賣權最大未平倉履約價
+function techOptOi(rows){
+  const by = new Map();
+  for (const r of (Array.isArray(rows) ? rows : [])){
+    if (!r || String(r.trading_session || "").trim() !== "position") continue;
+    const ct = String(r.contract_date == null ? "" : r.contract_date).trim(); if (!/^\d{6}$/.test(ct)) continue;
+    const cp = String(r.call_put || "").trim().toLowerCase(), k = techNum(r.strike_price), oi = techNum(r.open_interest);
+    if (!(k > 0) || !(oi > 0) || (cp !== "call" && cp !== "put")) continue;
+    let e = by.get(ct); if (!e){ e = { call: new Map(), put: new Map() }; by.set(ct, e); }
+    e[cp].set(k, (e[cp].get(k) || 0) + oi);
+  }
+  const ct = [...by.keys()].sort()[0]; if (!ct) return null;
+  const top = m => { let b = null; for (const [k, oi] of m) if (!b || oi > b.oi) b = { k, oi }; return b; };
+  const e = by.get(ct), c = top(e.call), p = top(e.put);
+  return (c || p) ? { ct, call: c, put: p } : null;
+}
+// 外資期貨淨未平倉序列：TaiwanFuturesInstitutionalInvestors 列 → [{d, net（口）}]（多方未平倉－空方未平倉）
+function techForeign(rows, fid){
+  const m = new Map();
+  for (const r of (Array.isArray(rows) ? rows : [])){
+    if (!r || !techDateOk(r.date) || String(r.institutional_investors || "").trim() !== "外資") continue;
+    if (fid && String(r.futures_id || "") !== fid) continue;
+    const lg = techNum(r.long_open_interest_balance_volume), sh = techNum(r.short_open_interest_balance_volume);
+    if (lg == null || sh == null) continue;
+    m.set(r.date, { d: r.date, net: lg - sh, lg, sh });
+  }
+  return [...m.values()].sort((x, y) => x.d < y.d ? -1 : 1);
+}
+// 外資淨未平倉摘要：最新值、1／5／20 筆變化、近 win 筆百分位（≤ 最新值的筆數占比）
+function techForeignStats(s, win){
+  if (!s || !s.length) return null;
+  const n = s.length, last = s[n - 1], df = k => n > k ? last.net - s[n - 1 - k].net : null;
+  const w = s.slice(-(win || 240)); let le = 0; for (const x of w) if (x.net <= last.net) le++;
+  return { d: last.d, net: last.net, lg: last.lg, sh: last.sh, d1: df(1), d5: df(5), d20: df(20), pct: Math.round(le / w.length * 100), n: w.length };
+}
+// 價位合併成區間：相距 ≤ tol 且合併後寬度 ≤ 2×tol 者併為一檔。
+// lv＝[{p 或 lo/hi, kind, label}]；回傳 {sup（由近到遠）, res（由近到遠）, at（現價落在區間內）}，每檔帶 kinds（方法種類數）
+function techMerge(lv, price, tol){
+  const xs = lv.map(x => ({ ...x, lo: x.lo != null ? x.lo : x.p, hi: x.hi != null ? x.hi : x.p })).filter(x => x.lo > 0 && x.hi >= x.lo)
+    .sort((a, b) => (a.lo + a.hi) - (b.lo + b.hi));
+  const zs = []; let z = null;
+  for (const x of xs){
+    if (z && x.lo - z.hi <= tol && Math.max(z.hi, x.hi) - z.lo <= 2 * tol + (x.hi - x.lo)){ z.hi = Math.max(z.hi, x.hi); z.items.push(x); }
+    else { z = { lo: x.lo, hi: x.hi, items: [x] }; zs.push(z); }
+  }
+  for (const q of zs){
+    q.mid = (q.lo + q.hi) / 2; q.kinds = new Set(q.items.map(i => i.kind)).size;
+    q.side = q.hi < price ? "S" : q.lo > price ? "R" : "A";
+    q.dist = (q.side === "S" ? q.hi : q.side === "R" ? q.lo : q.mid) / price * 100 - 100;
+  }
+  return { sup: zs.filter(q => q.side === "S").sort((a, b) => b.hi - a.hi), res: zs.filter(q => q.side === "R").sort((a, b) => a.lo - b.lo), at: zs.filter(q => q.side === "A") };
+}
+// 總分析：daily＝全部日 bars（升序）；opts＝{per, span（日根數）, isIndexLike, opt（techOptOi 結果）, foreign（techForeign 序列）}
+// 均線、樞軸點、整數關卡用日線；轉折／黃金分割／缺口／爆量用所選週期；分價成交與錨定均價用區間內日線。
+function techAnalyze(daily, opts){
+  const o = opts || {};
+  if (!daily || daily.length < 30) return null;
+  const span = Math.min(o.span || 240, daily.length), win = daily.slice(-span), per = o.per || "D";
+  const pbars = techAgg(win, per), last = daily[daily.length - 1], price = last.c;
+  const atr = techAtr(daily, 14) || price * 0.015, tol = Math.max(atr * 0.5, price * 0.004);
+  const fmap = new Map((o.foreign || []).map(x => [x.d, x.net]));
+  const fnote = d => fmap.has(d) ? `，當日外資淨未平倉 ${techSigned(fmap.get(d), 0)} 口` : "";
+  const md = d => d.slice(5).replace("-", "/"), yd = d => d.slice(2).replace(/-/g, "/");
+  const lv = [];
+  // 1 均線（日）
+  const mas = TECH_MAS.map(([n, nm]) => ({ n, nm, v: techSma(daily, n) }));
+  for (const m of mas) if (m.v != null) lv.push({ p: m.v, kind: "ma", label: `${m.nm}（${m.n}日均）` });
+  // 2 轉折高低（所選週期；最近 6 高 6 低）
+  const k = per === "D" ? 5 : 3, sw = techSwings(pbars, k);
+  for (const t of ["H", "L"]) for (const s of sw.filter(x => x.t === t).slice(-6))
+    lv.push({ p: s.p, kind: "swing", label: `${t === "H" ? "前高" : "前低"} ${yd(s.d)}${fnote(s.d)}` });
+  // 3 區間極值＋黃金分割
+  const fib = techFib(pbars);
+  if (fib){
+    lv.push({ p: fib.hi, kind: "swing", label: `區間最高 ${yd(fib.hd)}${fnote(fib.hd)}` });
+    lv.push({ p: fib.lo, kind: "swing", label: `區間最低 ${yd(fib.ld)}${fnote(fib.ld)}` });
+    for (const f of fib.levels) lv.push({ p: f.p, kind: "fib", label: `${fib.up ? "上漲段回撤" : "下跌段反彈"} ${(f.r * 100).toFixed(1)}%` });
+  }
+  // 4 缺口
+  const gaps = techGaps(pbars, atr * 0.3);
+  for (const g of gaps.slice(-6)) lv.push({ lo: g.lo, hi: g.hi, kind: "gap", label: `${g.dir === "up" ? "向上" : "向下"}跳空缺口 ${yd(g.d)}（未回補）` });
+  // 5 分價成交
+  const pf = techProfile(win, 40);
+  if (pf){
+    lv.push({ p: pf.poc, kind: "vp", label: `最大成交價位（佔區間 ${(pf.pocShare * 100).toFixed(1)}%）` });
+    lv.push({ p: pf.vah, kind: "vp", label: "七成成交區上緣" }); lv.push({ p: pf.val, kind: "vp", label: "七成成交區下緣" });
+    for (const nd of pf.nodes) lv.push({ p: nd.p, kind: "vp", label: `成交密集價位（佔 ${(nd.share * 100).toFixed(1)}%）` });
+  }
+  // 6 爆量 K 棒（最近 5 根）
+  const big = techBig(pbars, 2);
+  for (const b of big.slice(-5)) lv.push({ p: b.p, kind: "big", label: `爆量${b.up ? "長紅低點" : "長黑高點"} ${yd(b.d)}（${b.x.toFixed(1)} 倍均量）` });
+  // 7 錨定均價（自區間最高／最低日起，日線）
+  if (fib){
+    const ihd = win.reduce((p, b, i) => b.h > win[p].h ? i : p, 0), ild = win.reduce((p, b, i) => b.l < win[p].l ? i : p, 0);
+    const vh = techAvwap(win, ihd), vl = techAvwap(win, ild);
+    if (vh != null) lv.push({ p: vh, kind: "vwap", label: `自區間高點 ${md(win[ihd].d)} 起成交均價` });
+    if (vl != null) lv.push({ p: vl, kind: "vwap", label: `自區間低點 ${md(win[ild].d)} 起成交均價` });
+  }
+  // 8 整數關卡
+  const rd = techRound(price);
+  if (rd){ lv.push({ p: rd.below, kind: "round", label: "整數關卡" }); lv.push({ p: rd.above, kind: "round", label: "整數關卡" }); }
+  // 9 樞軸點（最新一根日 K → 下一交易日參考）
+  const pp = techPivot(last);
+  if (pp){ for (const [key, nm] of [["r2", "壓力二"], ["r1", "壓力一"], ["p", "軸心"], ["s1", "支撐一"], ["s2", "支撐二"]]) lv.push({ p: pp[key], kind: "pp", label: `樞軸點${nm}` }); }
+  // 10 選擇權最大未平倉（僅大盤／台指期）
+  if (o.opt){
+    if (o.opt.call) lv.push({ p: o.opt.call.k, kind: "opt", label: `買權最大未平倉（${o.opt.ct}，${techFmt(o.opt.call.oi, 0)} 口）` });
+    if (o.opt.put) lv.push({ p: o.opt.put.k, kind: "opt", label: `賣權最大未平倉（${o.opt.ct}，${techFmt(o.opt.put.oi, 0)} 口）` });
+  }
+  // 11 夜盤高低（期貨；最近一筆帶夜盤的日 K）
+  let night = null;
+  for (let i = daily.length - 1; i >= Math.max(0, daily.length - 5) && !night; i--) if (daily[i].nh > 0 && daily[i].nl > 0) night = daily[i];
+  if (night){ lv.push({ p: night.nh, kind: "night", label: `夜盤高 ${md(night.d)}` }); lv.push({ p: night.nl, kind: "night", label: `夜盤低 ${md(night.d)}` }); }
+  const zones = techMerge(lv, price, tol);
+  for (const q of [...zones.sup, ...zones.res, ...zones.at]) q.share = techProfileShare(pf, q.lo - tol / 2, q.hi + tol / 2);
+  let amt20 = null; { const t = daily.slice(-20).map(b => b.a).filter(x => x > 0); if (t.length) amt20 = t.reduce((s, x) => s + x, 0) / t.length; }
+  return { price, date: last.d, atr, tol, span, per, win, pbars, mas, fib, gaps, pf, big, pp, zones, amt20, lastAmt: last.a, levels: lv.length };
+}
+// 區間文字：寬度不足顯示精度時只寫單一價
+function techZoneText(q){ const a = techFmt(q.lo), b = techFmt(q.hi); return a === b ? a : `${a}–${b}`; }
+// ---- tech-pure:end ----
+
+const TECH = { mode: "spot", code: "TAIEX", fut: "TX", per: "D", span: "1y", key: "", data: null, loading: false, err: "", warn: [], seq: 0 };
+function techTaipeiDate(offsetDays){ return new Date(Date.now() + 8 * 3600e3 + (offsetDays || 0) * 86400e3).toISOString().slice(0, 10); }
+// FinMind 通用查詢（token 走 query、只取記憶體 CRED；錯誤訊息只帶 FinMind 回的 msg 或 HTTP 狀態，不含網址）
+async function techFetch(dataset, params){
+  const p = new URLSearchParams({ dataset, ...params, token: fmToken() });
+  let r;
+  try { r = await fetch(TECH_API + "?" + p.toString()); } catch (e){ throw new Error("連線失敗"); }
+  let j = null; try { j = await r.json(); } catch (e){ /* 非 JSON */ }
+  if (!r.ok || !j || (j.status && j.status !== 200)) throw new Error((j && typeof j.msg === "string" && j.msg.slice(0, 120)) || ("HTTP " + r.status));
+  return Array.isArray(j.data) ? j.data : [];
+}
+function techKey(){ return TECH.mode === "spot" ? "spot:" + TECH.code : "fut:" + TECH.fut; }
+// 只在使用者按「查詢」／切換標的時呼叫；in-flight 以 TECH.seq 去重（晚到的舊請求不覆蓋新結果）
+async function techQuery(){
+  if (!fmToken()){ TECH.err = "請先載入 FinMind token"; render(); return; }
+  const key = techKey(), seq = ++TECH.seq;
+  TECH.loading = true; TECH.err = ""; TECH.warn = []; TECH.data = null; TECH.key = key; render();
+  const warn = [], d = { key, kind: TECH.mode, bars: [], opt: null, optDate: "", foreign: [], adjN: 0 };
+  try {
+    const isIdx = TECH.mode === "spot" && !!TECH_INDEX[TECH.code];
+    let futId = null;
+    if (TECH.mode === "spot"){
+      const start = techTaipeiDate(-365 * 11 - 40);
+      const [raw, adj] = await Promise.all([
+        techFetch("TaiwanStockPrice", { data_id: TECH.code, start_date: start }),
+        isIdx ? Promise.resolve(null) : techFetch("TaiwanStockPriceAdj", { data_id: TECH.code, start_date: start }).catch(() => "ERR"),
+      ]);
+      let bars = techBarsStock(raw);
+      if (!isIdx){
+        if (adj === "ERR") warn.push("還原價讀取失敗：以下以原始價計算，除權息日前後的價位與均線可能失真。");
+        else { const a = techAdjust(bars, adj); bars = a.bars; d.adjN = a.n; if (!a.n) warn.push("查無還原價：以下以原始價計算。"); }
+      }
+      d.bars = bars; d.name = TECH_INDEX[TECH.code] || stkName(TECH.code) || "";
+      if (isIdx) futId = "TX";
+    } else {
+      futId = TECH.fut;
+      const raw = await techFetch("TaiwanFuturesDaily", { data_id: futId, start_date: techTaipeiDate(-365 * 2 - 40) });
+      d.bars = techBarsFut(raw, TECH_FUT[futId].mult); d.name = TECH_FUT[futId].name;
+    }
+    if (d.bars.length < 30) throw new Error(d.bars.length ? "資料不足 30 個交易日，無法分析" : "查無資料（請確認代號，或該資料集需較高的 FinMind 方案）");
+    if (futId){
+      d.futId = futId;
+      const lastD = d.bars[d.bars.length - 1].d;
+      const [fi, op] = await Promise.all([
+        techFetch("TaiwanFuturesInstitutionalInvestors", { data_id: futId, start_date: techTaipeiDate(-365 * 2 - 40) }).catch(() => "ERR"),
+        techFetch("TaiwanOptionDaily", { data_id: "TXO", start_date: lastD, end_date: lastD }).catch(() => "ERR"),
+      ]);
+      if (fi === "ERR") warn.push("外資期貨未平倉讀取失敗：該段不顯示。"); else d.foreign = techForeign(fi, futId);
+      if (op === "ERR") warn.push("選擇權未平倉讀取失敗：該項不列入。"); else { d.opt = techOptOi(op); d.optDate = lastD; }
+    }
+    if (seq !== TECH.seq) return;
+    TECH.data = d; TECH.warn = warn;
+  } catch (e){
+    if (seq !== TECH.seq) return;
+    TECH.err = String((e && e.message) || "查詢失敗");
+  } finally {
+    if (seq === TECH.seq){ TECH.loading = false; if (state.tab === "tech") render(); }
+  }
+}
+// K 線圖（SVG）：K 棒＋月線／季線／年線＋支撐壓力帶（各取最近 4 檔）＋右側分價成交橫條＋下方成交金額柱＋外資淨未平倉線
+function techSvg(A, d){
+  const bars = A.pbars, n = bars.length; if (n < 2) return "";
+  // 窄螢幕改用較窄的座標系（字級以 SVG 單位計，座標系窄＝實際字較大）
+  const narrow = typeof window !== "undefined" && window.innerWidth <= 520;
+  const W = narrow ? 400 : 720, PL = 4, PR = narrow ? 96 : 150, PW = narrow ? 40 : 70, T = 8, HK = narrow ? 250 : 300, HV = narrow ? 46 : 56, G = 14;
+  const fs = (d.foreign || []).length ? d.foreign : null, HF = fs ? 56 : 0, H = T + HK + G + HV + (fs ? G + HF : 0) + 18;
+  const x1 = W - PR, cw = (x1 - PL) / n, bw = Math.max(0.6, Math.min(9, cw * 0.7));
+  const zs = [...A.zones.sup.slice(0, 4), ...A.zones.res.slice(0, 4), ...A.zones.at];
+  let lo = Infinity, hi = -Infinity;
+  for (const b of bars){ if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
+  for (const q of zs){ if (q.lo > lo * 0.85) lo = Math.min(lo, q.lo); if (q.hi < hi * 1.15) hi = Math.max(hi, q.hi); }
+  const pad = (hi - lo) * 0.03 || 1; lo -= pad; hi += pad;
+  const y = p => T + (hi - p) / (hi - lo) * HK, x = i => PL + (i + 0.5) * cw, f1 = v => v.toFixed(1);
+  let g = ""; const used = [];
+  // 支撐壓力帶（右側價位標籤彼此相距不足 11 單位時略過較遠者；zs 已是由近到遠）
+  for (const q of zs){
+    const ya = y(Math.min(hi, q.hi)), yb = y(Math.max(lo, q.lo)), cls = q.side === "S" ? "tech-zs" : q.side === "R" ? "tech-zr" : "tech-za";
+    if (q.hi < lo || q.lo > hi) continue;
+    g += `<rect x="${PL}" y="${f1(ya - 1)}" width="${f1(x1 - PL)}" height="${f1(Math.max(2, yb - ya + 2))}" class="${cls}"/>`;
+    const ty = (ya + yb) / 2 + 3.5;
+    if (used.every(u => Math.abs(u - ty) >= 11)){ used.push(ty); g += `<text x="${x1 + PW + 4}" y="${f1(ty)}" class="tech-zt ${cls}t">${esc(techFmt(q.mid))}</text>`; }
+  }
+  // 分價成交橫條
+  if (A.pf){
+    const mx = Math.max(...A.pf.bins);
+    A.pf.bins.forEach((w, i) => {
+      const p0 = A.pf.lo + i * A.pf.step, p1 = p0 + A.pf.step; if (p1 < lo || p0 > hi || !(w > 0)) return;
+      const ya = y(p1), yb = y(p0);
+      g += `<rect x="${x1 + 2}" y="${f1(ya + 0.4)}" width="${f1(w / mx * (PW - 4))}" height="${f1(Math.max(0.8, yb - ya - 0.8))}" class="tech-pf"/>`;
+    });
+  }
+  // 均線（以日線計算，對到本圖各根的最後一日）
+  const dIdx = new Map(d.bars.map((b, i) => [b.d, i]));
+  for (const [nn, cls] of [[20, "tech-m20"], [60, "tech-m60"], [240, "tech-m240"]]){
+    const ser = techSmaSeries(d.bars, nn); let path = "", pen = false;
+    bars.forEach((b, i) => { const v = ser[dIdx.get(b.d)]; if (v == null || v < lo || v > hi){ pen = false; return; } path += (pen ? "L" : "M") + f1(x(i)) + " " + f1(y(v)); pen = true; });
+    if (path) g += `<path d="${path}" class="tech-ma ${cls}"/>`;
+  }
+  // K 棒
+  bars.forEach((b, i) => {
+    const up = b.c >= b.o, cls = up ? "tech-ku" : "tech-kd", xc = x(i);
+    g += `<line x1="${f1(xc)}" y1="${f1(y(b.h))}" x2="${f1(xc)}" y2="${f1(y(b.l))}" class="${cls}"/>`;
+    if (bw >= 1.6) g += `<rect x="${f1(xc - bw / 2)}" y="${f1(y(Math.max(b.o, b.c)))}" width="${f1(bw)}" height="${f1(Math.max(0.8, Math.abs(y(b.o) - y(b.c))))}" class="${cls}"/>`;
+  });
+  // 現價線
+  g += `<line x1="${PL}" y1="${f1(y(A.price))}" x2="${x1 + PW}" y2="${f1(y(A.price))}" class="tech-px"/>`;
+  // 成交金額柱
+  const vy0 = T + HK + G, mv = Math.max(...bars.map(b => techW(b)), 1);
+  bars.forEach((b, i) => { const h = techW(b) / mv * HV; g += `<rect x="${f1(x(i) - bw / 2)}" y="${f1(vy0 + HV - h)}" width="${f1(bw)}" height="${f1(Math.max(0.5, h))}" class="${b.c >= b.o ? "tech-ku" : "tech-kd"}" opacity=".7"/>`; });
+  g += `<text x="${x1 + 4}" y="${vy0 + 10}" class="tech-tk">${d.kind === "fut" ? "名目金額" : "成交金額"}</text>`;
+  // 外資淨未平倉線
+  if (fs){
+    const fy0 = vy0 + HV + G, fm = new Map(fs.map(v => [v.d, v.net])), vals = bars.map(b => fm.has(b.d) ? fm.get(b.d) : null), vv = vals.filter(v => v != null);
+    if (vv.length > 1){
+      const a = Math.min(...vv, 0), z = Math.max(...vv, 0), yy = v => fy0 + (z - v) / ((z - a) || 1) * HF;
+      let path = "", pen = false; vals.forEach((v, i) => { if (v == null){ pen = false; return; } path += (pen ? "L" : "M") + f1(x(i)) + " " + f1(yy(v)); pen = true; });
+      g += `<line x1="${PL}" y1="${f1(yy(0))}" x2="${x1}" y2="${f1(yy(0))}" class="tech-ax"/><path d="${path}" class="tech-fo"/>`;
+      g += `<text x="${x1 + 4}" y="${fy0 + 10}" class="tech-tk">外資淨未平倉</text><text x="${x1 + 4}" y="${fy0 + 22}" class="tech-tk">${esc(techSigned(vv[vv.length - 1], 0))} 口</text>`;
+    }
+  }
+  g += `<text x="${PL}" y="${H - 4}" class="tech-tk">${esc(bars[0].d)}</text><text x="${x1}" y="${H - 4}" text-anchor="end" class="tech-tk">${esc(bars[n - 1].d)}</text>`;
+  return `<svg class="tech-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="K 線圖與支撐壓力帶">${g}</svg>`;
+}
+function techZoneHtml(q, cls){
+  const kinds = [...new Set(q.items.map(i => TECH_KIND[i.kind] || i.kind))];
+  return `<div class="tech-z ${cls}"><div class="tech-zh"><b>${esc(techZoneText(q))}</b><span class="tech-zd">${esc(techPct(q.dist))}</span>`
+    + `<span class="tech-zn">${q.kinds} 種方法</span>` + (q.share != null ? `<span class="tech-zn">成交佔 ${(q.share * 100).toFixed(1)}%</span>` : "") + `</div>`
+    + `<div class="tech-zk">${kinds.map(k => `<i>${esc(k)}</i>`).join("")}</div>`
+    + `<details class="tech-zdt"><summary>依據 ${q.items.length} 項</summary>${q.items.map(i => `<div>${esc(i.lo != null && i.hi !== i.lo ? techFmt(i.lo) + "–" + techFmt(i.hi) : techFmt(i.lo))}　${esc(i.label)}</div>`).join("")}</details></div>`;
+}
+function techZonesHtml(title, zs, cls, empty){
+  const head = zs.slice(0, 5), rest = zs.slice(5);
+  return `<div class="tech-col"><div class="tech-ttl">${esc(title)}<span class="tech-sub">由近到遠</span></div>`
+    + (head.length ? head.map(q => techZoneHtml(q, cls)).join("") : `<div class="tech-na">${esc(empty)}</div>`)
+    + (rest.length ? `<details class="tech-more"><summary>更遠的 ${rest.length} 檔</summary>${rest.map(q => techZoneHtml(q, cls)).join("")}</details>` : "") + `</div>`;
+}
+function techControlsHtml(){
+  const seg = (attr, cur, items) => `<div class="subtabs">` + items.map(([k, l]) => `<div class="subtab${k === cur ? " active" : ""}" data-${attr}="${esc(k)}">${esc(l)}</div>`).join("") + `</div>`;
+  let h = seg("techmode", TECH.mode, [["spot", "現貨"], ["fut", "期貨"]]);
+  if (TECH.mode === "spot"){
+    h += `<form class="tech-q" id="techForm"><input id="techCode" class="tech-in" type="text" inputmode="text" maxlength="6" placeholder="股票／ETF 代號" value="${esc(TECH_INDEX[TECH.code] ? "" : TECH.code)}" aria-label="股票或 ETF 代號">`
+      + `<button type="submit" class="credbtn">查詢</button>`
+      + Object.entries(TECH_INDEX).map(([k, l]) => `<button type="button" class="tech-idx${TECH.code === k ? " active" : ""}" data-techidx="${esc(k)}">${esc(l)}</button>`).join("") + `</form>`;
+  } else {
+    h += `<div class="tech-q">` + Object.entries(TECH_FUT).map(([k, v]) => `<button type="button" class="tech-idx${TECH.fut === k ? " active" : ""}" data-techfut="${esc(k)}">${esc(k)} ${esc(v.name)}</button>`).join("") + `</div>`;
+  }
+  const spans = TECH.mode === "fut" ? TECH_SPANS.filter(s => s[2] <= 480) : TECH_SPANS;
+  h += `<div class="tech-row2">` + seg("techper", TECH.per, TECH_PERIODS) + seg("techspan", TECH.span, spans.map(s => [s[0], s[1]])) + `</div>`;
+  return h;
+}
+function techNotesHtml(d){
+  const fut = d && d.kind === "fut";
+  return `<details class="tech-note"><summary>口徑與限制</summary>`
+    + `<p>本頁把常見的支撐壓力算法各自算出價位，相距在「0.5 倍 14 日平均真實波幅或現價 0.4%（取大者）」以內的併成一檔；「幾種方法」是該檔內不同算法的種類數，不是強度分數。價位低於現價列為支撐、高於現價列為壓力。</p>`
+    + `<p>均線、樞軸點、整數關卡以日線計算；轉折高低、黃金分割、缺口、爆量 K 棒依所選 K 線週期；分價成交與錨定均價用所選區間內的日線。分價成交是把每根日 K 的${fut ? "名目金額（口數×收盤×契約乘數）" : "成交金額"}平均攤在當日高低之間的近似，不是逐筆分價資料。</p>`
+    + (fut ? `<p>期貨為近月連續日 K（一般交易時段，每日取成交量最大的月契約）；換月日不判缺口，但轉折與均線仍含換月價差。夜盤高低取 FinMind 同日期列的盤後時段，其歸屬日未經本站實測核對。資料最多 2 年，不計十年線。</p>`
+           : `<p>個股價位以還原價計算（最新一根等於原始價、歷史回溯調整），因此歷史價位與當時看盤軟體的原始價不同。十年線＝2400 日均線，上市未滿 2400 個交易日不顯示。</p>`)
+    + `<p>外資淨未平倉＝外資多方未平倉口數減空方未平倉口數（FinMind 期貨三大法人），只用於大盤與期貨，屬描述，不改變價位歸類。選擇權最大未平倉取最近月契約、一般時段。</p>`
+    + `<p>以上均無回測依據。</p></details>`;
+}
+function techRender(){
+  const main = document.getElementById("main");
+  const label = `<div class="tech-label">${esc(TECH_LABEL)}</div>`;
+  let h = `<div class="tech">${label}`;
+  if (!fmToken()){
+    main.innerHTML = h + `<div class="mcard" style="font-size:.82rem">` + credFormHtml("fm", `本頁即時查詢 FinMind API，需要你自己的 FinMind token（Sponsor 等級）。`) + `</div></div>`;
+    return;
+  }
+  h += techControlsHtml();
+  const d = TECH.data;
+  if (TECH.loading) h += `<div class="tech-empty">查詢中…（十年日線資料量較大，請稍候）</div>`;
+  else if (TECH.err) h += `<div class="tech-empty">查詢失敗：${esc(TECH.err)}</div>`;
+  else if (!d) h += `<div class="tech-empty">選擇標的後按「查詢」。切到本頁不會自動發出請求。</div>`;
+  else {
+    const sp = TECH_SPANS.find(s => s[0] === TECH.span) || TECH_SPANS[1];
+    const A = techAnalyze(d.bars, { per: TECH.per, span: sp[2], opt: d.opt, foreign: d.foreign });
+    if (!A) h += `<div class="tech-empty">資料不足，無法分析</div>`;
+    else {
+      const title = d.kind === "fut" ? `${d.futId} ${d.name}` : (TECH_INDEX[TECH.code] ? d.name : `${TECH.code} ${d.name}`);
+      const s0 = A.zones.sup[0], r0 = A.zones.res[0], prev = d.bars[d.bars.length - 2], chg = prev ? A.price / prev.c * 100 - 100 : null;
+      h += `<div class="tech-badges"><span class="tech-badge">資料日 ${esc(A.date)}</span><span class="tech-badge">${d.bars.length} 個交易日（${esc(d.bars[0].d)} 起）</span>`
+        + (d.kind === "fut" ? `<span class="tech-badge">近月 ${esc(String(d.bars[d.bars.length - 1].ct || ""))}</span>` : "") + `</div>`;
+      for (const w of TECH.warn) h += `<div class="tech-warn">${esc(w)}</div>`;
+      h += `<div class="tech-sum"><div class="tech-name">${esc(title)}</div>`
+        + `<div class="tech-pxrow"><b>${esc(techFmt(A.price))}</b><span class="${chg == null ? "mut" : techCls(chg)}">${esc(techPct(chg))}</span>`
+        + `<span class="tech-sub">${d.kind === "fut" ? "名目金額" : "成交金額"} ${esc(techYi(A.lastAmt))}` + (A.amt20 && A.lastAmt ? `（20 日均的 ${(A.lastAmt / A.amt20).toFixed(2)} 倍）` : "") + `</span></div>`
+        + `<div class="tech-near"><div class="tech-ns"><span>最近支撐</span><b>${s0 ? esc(techZoneText(s0)) : "—"}</b><i>${s0 ? esc(techPct(s0.dist)) + "・" + s0.kinds + " 種方法" : "區間內無"}</i></div>`
+        + `<div class="tech-nr"><span>最近壓力</span><b>${r0 ? esc(techZoneText(r0)) : "—"}</b><i>${r0 ? esc(techPct(r0.dist)) + "・" + r0.kinds + " 種方法" : "區間內無"}</i></div></div>`
+        + (A.zones.at.length ? `<div class="tech-atnote">現價位於 ${A.zones.at.map(q => esc(techZoneText(q))).join("、")} 區間內（${A.zones.at.map(q => [...new Set(q.items.map(i => TECH_KIND[i.kind]))].join("／")).map(esc).join("；")}）</div>` : "")
+        + `</div>`;
+      h += `<div class="tech-chart">${techSvg(A, d)}<div class="tech-leg"><i class="tech-sw tech-m20"></i>月線<i class="tech-sw tech-m60"></i>季線<i class="tech-sw tech-m240"></i>年線`
+        + `<i class="tech-sw tech-zs"></i>支撐帶<i class="tech-sw tech-zr"></i>壓力帶<i class="tech-sw tech-pf"></i>分價成交</div></div>`;
+      h += `<div class="tech-two">` + techZonesHtml("壓力", A.zones.res, "tech-r", "所選區間內，現價上方沒有算出價位") + techZonesHtml("支撐", A.zones.sup, "tech-s", "所選區間內，現價下方沒有算出價位") + `</div>`;
+      // 外資未平倉
+      if (d.futId){
+        const st = techForeignStats(d.foreign, 240);
+        h += `<div class="tech-card"><div class="tech-ttl">外資${esc(d.futId === "MTX" ? "小台" : "台指期")}淨未平倉` + (st ? `<span class="tech-sub">資料日 ${esc(st.d)}</span>` : "") + `</div>`
+          + (st ? `<div class="tech-kv"><span>淨額</span><b class="${techCls(st.net)}">${esc(techSigned(st.net, 0))} 口</b><span class="tech-sub">${st.net < 0 ? "淨空單" : st.net > 0 ? "淨多單" : "持平"}（多 ${esc(techFmt(st.lg, 0))}／空 ${esc(techFmt(st.sh, 0))}）</span></div>`
+              + `<div class="tech-kv"><span>變化</span>` + [["1 日", st.d1], ["5 日", st.d5], ["20 日", st.d20]].map(([l, v]) => `<em>${l} <b class="${v == null ? "mut" : techCls(v)}">${esc(techSigned(v, 0))}</b></em>`).join("") + `</div>`
+              + `<div class="tech-kv"><span>位置</span>近 ${st.n} 筆中第 ${st.pct} 百分位（數值愈大愈偏多方）</div>`
+            : `<div class="tech-na">無資料</div>`) + `</div>`;
+      }
+      // 選擇權
+      if (d.futId) h += `<div class="tech-card"><div class="tech-ttl">臺指選擇權最大未平倉` + (d.opt ? `<span class="tech-sub">資料日 ${esc(d.optDate)}・契約 ${esc(d.opt.ct)}</span>` : "") + `</div>`
+        + (d.opt ? `<div class="tech-kv"><span>買權</span><b>${esc(techFmt(d.opt.call && d.opt.call.k, 0))}</b><span class="tech-sub">${esc(techFmt(d.opt.call && d.opt.call.oi, 0))} 口（常被視為壓力）</span></div>`
+            + `<div class="tech-kv"><span>賣權</span><b>${esc(techFmt(d.opt.put && d.opt.put.k, 0))}</b><span class="tech-sub">${esc(techFmt(d.opt.put && d.opt.put.oi, 0))} 口（常被視為支撐）</span></div>` : `<div class="tech-na">無資料</div>`) + `</div>`;
+      // 均線表
+      h += `<div class="tech-card"><div class="tech-ttl">均線<span class="tech-sub">日線收盤的簡單平均</span></div><div class="tech-mas">`
+        + A.mas.map(m => `<div class="tech-mrow"><span>${esc(m.nm)}</span><b>${esc(techFmt(m.v))}</b>` + (m.v == null ? `<i class="mut">資料不足 ${m.n} 日</i>` : `<i class="${techCls(A.price - m.v)}">現價${A.price >= m.v ? "在上" : "在下"} ${esc(techPct(A.price / m.v * 100 - 100))}</i>`) + `</div>`).join("") + `</div></div>`;
+      // 樞軸點
+      if (A.pp) h += `<div class="tech-card"><div class="tech-ttl">樞軸點<span class="tech-sub">由 ${esc(A.pp.d)} 高低收算出，供下一交易日參考</span></div><div class="tech-pp">`
+        + [["壓力二", A.pp.r2], ["壓力一", A.pp.r1], ["軸心", A.pp.p], ["支撐一", A.pp.s1], ["支撐二", A.pp.s2]].map(([l, v]) => `<div><span>${l}</span><b>${esc(techFmt(v))}</b></div>`).join("") + `</div></div>`;
+    }
+  }
+  h += techNotesHtml(d) + `</div>`;
+  main.innerHTML = h;
+}
+// 事件：document 級委派（本 tab 的控制項都帶 data-tech*；只有查詢類動作會發請求）
+document.addEventListener("click", e => {
+  if (state.tab !== "tech" || !e.target || !e.target.closest) return;
+  const t = e.target.closest("[data-techmode],[data-techper],[data-techspan],[data-techidx],[data-techfut]");
+  if (!t) return;
+  const ds = t.dataset;
+  if (ds.techmode && (ds.techmode === "spot" || ds.techmode === "fut")){
+    if (TECH.mode === ds.techmode) return;
+    TECH.mode = ds.techmode; if (TECH.mode === "fut" && TECH.span === "5y") TECH.span = "2y";
+    TECH.seq++; TECH.loading = false; TECH.data = null; TECH.err = ""; TECH.warn = []; render();
+  } else if (ds.techper && TECH_PERIODS.some(p => p[0] === ds.techper)){ TECH.per = ds.techper; render(); }
+  else if (ds.techspan && TECH_SPANS.some(s => s[0] === ds.techspan)){ TECH.span = ds.techspan; render(); }
+  else if (ds.techidx && TECH_INDEX[ds.techidx]){ TECH.code = ds.techidx; techQuery(); }
+  else if (ds.techfut && TECH_FUT[ds.techfut]){ TECH.fut = ds.techfut; techQuery(); }
+});
+document.addEventListener("submit", e => {
+  if (!e.target || e.target.id !== "techForm") return;
+  e.preventDefault();
+  const inp = document.getElementById("techCode"), v = String(inp ? inp.value : "").trim().toUpperCase();
+  if (!TECH_CODE_RE.test(v)){ TECH.seq++; TECH.loading = false; TECH.data = null; TECH.err = "代號格式不符（4 碼數字，可再帶 1–2 碼英數）"; render(); return; }
+  TECH.code = v; techQuery();
+});
 
 // ================= 選股二 tab（pick2，2026-10-14 新增；第 18 個 tab，排在「選股」之後）=================
 // 名單＝taiwan-backtest aisc 候選池（aisc/universe.json：台股每月換池、美股凍結）＋使用者個人增刪。

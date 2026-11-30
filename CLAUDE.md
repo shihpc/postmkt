@@ -71,7 +71,7 @@
 
 ### index.html 共用機制
 
-- **20 個 tab** 全部前端，CSS/JS 內嵌。`render()` 分派各 tab；`TABS` 第一個是 `overview`，**預設 tab 是 `insight`**。
+- **21 個 tab** 全部前端，CSS/JS 內嵌。`render()` 分派各 tab；`TABS` 第一個是 `overview`，**預設 tab 是 `insight`**。
   共用表格框架 `tbl()`（排序／分組表頭／凍結欄／虛擬捲動，sticky 的坑記在 `<style>` 註解；
   選填 opts `sortI`／`sortD`／`tie`，不帶時行為不變）。
 - **hash 路由**：`#tab=&code=&sub=&stock=`，另有只在各自 tab 讀寫的 `rcls`／`rinv`（chipradar）、`sd`（social）、
@@ -205,6 +205,11 @@
     驚喜%；數值 `revNum()`、字串 `revTxt()`；CSS `.rev-*`；未動 `tbl()`；表格在 `.tblbox` 內橫捲、未藏欄。
     三種畫面狀態都顯示標示句（`revLabel()`，退回常數 `REV_LABEL`）。
   - 測試 `tests/test_revenue_frontend.mjs`（樣本 `tests/fixtures/revenue_sample.json`）。
+- **技術分析 `tech`**（規格、裁定與待實機確認項正本 `docs/tech-levels.md`）：grep `// ================= 技術分析 tab`；
+  `function techRender`／`async function techQuery`／`async function techFetch`；純函式 `tech-pure:begin`～`end`
+  （總入口 `function techAnalyze`）。現貨（指數／個股／ETF）與期貨（TX／MTX）的支撐壓力價位；**資料即時查 FinMind**
+  （token 走 query、只在記憶體；切 tab 零請求、按查詢才發），不讀持股清單、不加 hash key。硬約束：三種狀態都顯示
+  `TECH_LABEL`；不做綜合強度分數；支撐帶藍、壓力帶琥珀；CSS `.tech-*`。測試 `tests/test_tech_frontend.mjs`。
 
 存檔對應：「佈局」節同名各 tab 段（含口徑細節、實測與更正史）。
 
@@ -269,6 +274,7 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 | 選股二追蹤名單（含 Worker LINE 推播） | 2026-10-19 | `docs/pick2-score.md` §7 |
 | 月營收 Beat／Miss 分類 | 2026-11-12；2026-11-13 回測實跑後裁定標示不動、門檻維持 15／25 | `docs/revenue-beatmiss.md`、`docs/revenue-backtest.md` |
 | 市場總覽類股／個股交集排序（兩側）與我的持股對照 | 2026-11-12、11-13 | `docs/market-overview.md` |
+| 技術分析支撐壓力價位 | 2026-11-30 | `docs/tech-levels.md` |
 
 市場情緒為純描述（另有固定免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。
 
@@ -351,11 +357,11 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 ```bash
 python -m pytest tests/ -q        # 離線單元測試（免 token/網路）
 python src/build_diag.py --sample # diag 管線本地驗證（免 token）
-python -m http.server 8000        # 前端本機驗證；慣例＝20 個 tab 逐一點擊 console 零 error
+python -m http.server 8000        # 前端本機驗證；慣例＝21 個 tab 逐一點擊 console 零 error
 ruff check .                      # lint（設定在 pyproject.toml）
 ```
 
-改前端後務必實測 20 tab 零 console error；改 gather／SYS 後記得跨站同步檢查。`.mjs` 測試由 pytest 代跑
+改前端後務必實測 21 tab 零 console error；改 gather／SYS 後記得跨站同步檢查。`.mjs` 測試由 pytest 代跑
 （chipradar 由 `tests/test_frontend_moved.py`，其餘由同名 `.py`）。
 
 **手機驗收條件**：375／390／1280 三寬度下

@@ -134,10 +134,10 @@ def H():
 def test_hash_tabs_include_moved(H):
     # 2026-09-29 加市場情緒 sentiment（排在 social 之後、dates 之前）；2026-10-14 加選股二 pick2；
     # 2026-11-12 加月營收 revenue（排在 sentiment 之後、dates 之前）
-    assert len(H["tabs"]) == 20   # 2026-11-12 加市場總覽 overview（排在最前，預設 tab 仍是 insight）
+    assert len(H["tabs"]) == 21   # 2026-11-12 加市場總覽 overview（排在最前，預設 tab 仍是 insight）；2026-11-30 加技術分析 tech（revenue 之後、dates 之前）
     assert H["tabs"][0] == "overview"
     assert H["tabs"][H["tabs"].index("screen") + 1] == "pick2"   # 選股二排在選股之後
-    assert H["tabs"][-5:] == ["chipradar", "social", "sentiment", "revenue", "dates"]
+    assert H["tabs"][-6:] == ["chipradar", "social", "sentiment", "revenue", "tech", "dates"]
     assert "mychg" in H["tabs"] and "radar" not in H["tabs"]
 
 

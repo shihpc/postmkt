@@ -200,8 +200,9 @@ def test_disclaimer_and_tab_order():
     tabs = re.findall(r'\["([a-z]+)",', body)
     # 2026-09-29 加市場情緒 sentiment（social 之後、dates 之前）；2026-11-12 加月營收 revenue（sentiment 之後、dates 之前）。
     # 2026-11-12 另加市場總覽 overview（排在最前）。此 regex 只收純小寫 id，pick2 含數字不計入，所以是 19 而非 20
-    assert len(tabs) == 19
-    assert tabs[-5:] == ["chipradar", "social", "sentiment", "revenue", "dates"]
+    # 2026-11-30 加技術分析 tech（revenue 之後、dates 之前）→ 20
+    assert len(tabs) == 20
+    assert tabs[-6:] == ["chipradar", "social", "sentiment", "revenue", "tech", "dates"]
     assert "const HASH_TABS = new Set(TABS.map(t => t[0]));" in s
 
 

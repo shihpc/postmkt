@@ -1,0 +1,267 @@
+// tests/test_tech_frontend.mjs —— 技術分析 tab 前端純函式（2026-11-30，規格正本 docs/tech-levels.md）
+// 從 index.html 抽出 `tech-pure:begin`～`tech-pure:end` 在 node vm 沙箱跑，以手算得出的小樣本驗各算法，
+// 並以原始碼靜態檢查：標示句、lazy（切 tab 零請求）、token 不落地、不讀持股、CSS 前綴、tab 註冊。
+// 用法：node tests/test_tech_frontend.mjs（pytest 由 tests/test_tech_frontend.py 代跑）
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const B = "// ---- tech-pure:begin", E = "// ---- tech-pure:end ----";
+assert.equal(html.split(B).length, 2, "tech-pure:begin 須唯一");
+assert.equal(html.split(E).length, 2, "tech-pure:end 須唯一");
+const pure = html.slice(html.indexOf(B), html.indexOf(E));
+const sb = { console };
+vm.createContext(sb);
+new vm.Script(pure + `
+Object.assign(this, { TECH_LABEL, TECH_CODE_RE, TECH_MAS, TECH_SPANS, TECH_FIB, TECH_KIND, TECH_FUT, TECH_INDEX, techNum, techFmt, techSigned, techPct, techYi, techBarsStock, techAdjust, techBarsFut, techAgg, techW,
+  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptOi, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
+const S = sb;
+let n = 0;
+const ok = (name, f) => { f(); n++; console.log("ok  ", name); };
+const R = x => JSON.parse(JSON.stringify(x));
+const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+// 交易日產生器（跳過週末）
+function days(nn, start = "2024-01-01"){ const out = []; const t = new Date(start + "T00:00:00Z"); while (out.length < nn){ const wd = t.getUTCDay(); if (wd !== 0 && wd !== 6) out.push(t.toISOString().slice(0, 10)); t.setUTCDate(t.getUTCDate() + 1); } return out; }
+const bar = (d, o, h, l, c, a = 1e8, v = 1e6) => ({ d, o, h, l, c, a, v });
+
+ok("常數：標示句逐字、十年線＝2400 日、黃金分割三檔、代號白名單", () => {
+  assert.equal(S.TECH_LABEL, "AI 研判，未經回測，非保證");
+  assert.deepEqual(R(S.TECH_MAS.map(m => m[0])), [5, 10, 20, 60, 120, 240, 2400]);
+  assert.equal(S.TECH_MAS[6][1], "十年線");
+  assert.deepEqual(R(S.TECH_FIB), [0.382, 0.5, 0.618]);
+  for (const c of ["2330", "0050", "00631L", "00400A"]) assert.ok(S.TECH_CODE_RE.test(c), c);
+  for (const c of ["233", "2330<", "TAIEX", "abcd", "2330 ", "23301234"]) assert.ok(!S.TECH_CODE_RE.test(c), c);
+  assert.deepEqual(R(S.TECH_FUT), { TX: { name: "臺股期貨（大台）", mult: 200 }, MTX: { name: "小型臺指期貨", mult: 50 } });
+});
+
+ok("techNum／techFmt／techPct：非數值回 null／「—」，不產生 NaN 字樣", () => {
+  for (const v of [null, undefined, "", "abc", NaN, Infinity, true, {}]) { assert.equal(S.techNum(v), null); assert.equal(S.techFmt(v), "—"); assert.equal(S.techPct(v), "—"); }
+  assert.equal(S.techFmt(45557.31), "45,557"); assert.equal(S.techFmt(227.5), "227.5"); assert.equal(S.techFmt(32.156), "32.16");
+  assert.equal(S.techPct(1.234), "+1.23%"); assert.equal(S.techPct(-0.5), "−0.50%"); assert.equal(S.techSigned(-3200, 0), "−3,200");
+  assert.equal(S.techYi(3.5e11), "3,500 億"); assert.equal(S.techYi(1.25e9), "12.5 億");
+});
+
+ok("techBarsStock：排序、同日去重、零價列丟棄、金額缺記 null、日期白名單", () => {
+  const rows = [
+    { date: "2026-01-03", open: 10, max: 11, min: 9, close: 10.5, Trading_money: 5e6, Trading_Volume: 5e5 },
+    { date: "2026-01-02", open: 10, max: 10, min: 10, close: 10, Trading_money: 0, Trading_Volume: 0 },
+    { date: "2026-01-04", open: 0, max: 0, min: 0, close: 0 },
+    { date: "<img>", open: 1, max: 1, min: 1, close: 1 }, null,
+    { date: "2026-01-03", open: 10, max: 12, min: 9, close: 11, Trading_money: 6e6, Trading_Volume: 6e5 },
+  ];
+  const b = R(S.techBarsStock(rows));
+  assert.deepEqual(b.map(x => x.d), ["2026-01-02", "2026-01-03"]);
+  assert.equal(b[0].a, null); assert.equal(b[1].h, 12); assert.equal(b[1].a, 6e6);
+  assert.deepEqual(R(S.techBarsStock(null)), []);
+});
+
+ok("techAdjust：最新一根＝原始價、歷史依係數回溯；對不上時原樣回傳", () => {
+  const bars = [bar("2026-01-02", 100, 100, 100, 100), bar("2026-01-05", 90, 90, 90, 90)];   // 01-05 除息 10
+  const adj = [{ date: "2026-01-02", close: 90 }, { date: "2026-01-05", close: 90 }];
+  const a = S.techAdjust(bars, adj);
+  assert.equal(a.n, 2); assert.equal(a.changed, 1);
+  close(a.bars[0].c, 90); close(a.bars[1].c, 90); assert.equal(a.bars[0].rc, 100);
+  // 還原序列整體縮放（最新日係數不是 1）也要正規化回最新＝原始
+  const a2 = S.techAdjust(bars, [{ date: "2026-01-02", close: 180 }, { date: "2026-01-05", close: 180 }]);
+  close(a2.bars[1].c, 90); close(a2.bars[0].c, 90);
+  const a3 = S.techAdjust(bars, []); assert.equal(a3.n, 0); assert.equal(a3.bars[0].c, 100);
+});
+
+ok("techBarsFut：只收月契約、每日取量最大者、換月標 roll、OI 加總月契約、夜盤取同契約", () => {
+  const r = (date, ct, sess, o, h, l, c, v, oi) => ({ date, futures_id: "TX", contract_date: ct, trading_session: sess, open: o, max: h, min: l, close: c, volume: v, open_interest: oi });
+  const rows = [
+    r("2026-01-02", "202601", "position", 100, 110, 90, 105, 1000, 500), r("2026-01-02", "202602", "position", 101, 111, 91, 106, 100, 50),
+    r("2026-01-02", "202601W1", "position", 1, 2, 1, 2, 99999, 9), r("2026-01-02", "202601/202602", "position", 1, 1, 1, 1, 99999, 0),
+    r("2026-01-02", "202601", "after_market", 104, 120, 95, 110, 300, 0),
+    r("2026-01-05", "202601", "position", 105, 108, 100, 101, 10, 5), r("2026-01-05", "202602", "position", 106, 112, 102, 110, 900, 600),
+  ];
+  const b = R(S.techBarsFut(rows, 200));
+  assert.equal(b.length, 2);
+  assert.deepEqual([b[0].ct, b[0].c, b[0].v, b[0].oi, b[0].roll, b[0].nh, b[0].nl], ["202601", 105, 1000, 550, false, 120, 95]);
+  assert.equal(b[0].a, 1000 * 105 * 200);
+  assert.deepEqual([b[1].ct, b[1].roll, b[1].oi], ["202602", true, 605]); assert.equal(b[1].nh, undefined);
+});
+
+ok("techAgg：週以週一為界、月以年月為界；高低量額正確合成", () => {
+  const ds = days(10, "2026-01-05");   // 兩整週（一～五）
+  const bars = ds.map((d, i) => bar(d, 10 + i, 12 + i, 9 + i, 11 + i, 100, 10));
+  const w = R(S.techAgg(bars, "W"));
+  assert.equal(w.length, 2);
+  assert.deepEqual([w[0].d, w[0].o, w[0].h, w[0].l, w[0].c, w[0].a, w[0].v], [ds[4], 10, 16, 9, 15, 500, 50]);
+  const m = R(S.techAgg(bars, "M")); assert.equal(m.length, 1); assert.equal(m[0].h, 21);
+  assert.equal(S.techAgg(bars, "D"), bars);
+});
+
+ok("techSma／techSmaSeries／techAtr：手算值；不足根數回 null", () => {
+  const bars = [1, 2, 3, 4, 5].map((c, i) => bar("2026-01-0" + (i + 1), c, c + 1, c - 1, c));
+  assert.equal(S.techSma(bars, 5), 3); assert.equal(S.techSma(bars, 6), null);
+  assert.deepEqual(R(S.techSmaSeries(bars, 2)), [null, 1.5, 2.5, 3.5, 4.5]);
+  close(S.techAtr(bars, 14), 2);   // 每根 TR＝max(2, |h−pc|=2, |l−pc|=0)＝2
+});
+
+ok("techSwings：左右各 k 根；平手取最早一根", () => {
+  const hs = [1, 2, 5, 2, 1, 2, 5, 2, 1];
+  const bars = hs.map((h, i) => bar("2026-01-" + String(i + 1).padStart(2, "0"), h, h, h - 0.5, h));
+  const s = R(S.techSwings(bars, 2));
+  assert.deepEqual(s.filter(x => x.t === "H").map(x => x.i), [2, 6]);    // 兩個同高但相距超過 k，各自成立
+  assert.deepEqual(s.filter(x => x.t === "L").map(x => x.i), [4]);
+  const flat = [1, 5, 5, 1].map((h, i) => bar("2026-02-0" + (i + 1), h, h, h - 0.5, h));
+  assert.deepEqual(R(S.techSwings(flat, 1)).filter(x => x.t === "H").map(x => x.i), [1]);   // 相鄰同高只取最早一根
+});
+
+ok("techFib：低點在前＝回撤自高點往下；高點在前＝反彈自低點往上", () => {
+  const up = [bar("a", 100, 100, 100, 100), bar("b", 150, 200, 150, 190), bar("c", 180, 185, 170, 175)];
+  const f = R(S.techFib(up)); assert.equal(f.up, true);
+  close(f.levels[0].p, 200 - 100 * 0.382); close(f.levels[1].p, 150); close(f.levels[2].p, 200 - 61.8);
+  const dn = [bar("a", 200, 200, 190, 195), bar("b", 150, 150, 100, 110), bar("c", 115, 125, 112, 120)];
+  const g = R(S.techFib(dn)); assert.equal(g.up, false); close(g.levels[0].p, 138.2); close(g.levels[2].p, 161.8);
+  assert.equal(S.techFib([bar("a", 1, 1, 1, 1)]), null);
+});
+
+ok("techGaps：未回補才列、部分回補取剩餘區間、換月日跳過、門檻以下不列", () => {
+  const bars = [bar("a", 100, 101, 99, 100), bar("b", 105, 108, 104, 107), bar("c", 107, 109, 102.5, 108), bar("d", 108, 110, 107, 109)];
+  let g = R(S.techGaps(bars, 0)); assert.equal(g.length, 1);
+  assert.deepEqual([g[0].dir, g[0].lo, g[0].hi, g[0].d], ["up", 101, 102.5, "b"]);
+  assert.equal(S.techGaps([...bars, bar("e", 107, 108, 100, 101)], 0).length, 0);          // 完全回補
+  assert.equal(S.techGaps(bars, 2).length, 0);                                               // 剩餘 1.5 < 門檻 2
+  const rolled = bars.map((b, i) => i === 1 ? { ...b, roll: true } : b); assert.equal(S.techGaps(rolled, 0).length, 0);
+  const dn = [bar("a", 100, 101, 99, 100), bar("b", 95, 96, 94, 95), bar("c", 95, 97.5, 94, 96)];
+  g = R(S.techGaps(dn, 0)); assert.deepEqual([g[0].dir, g[0].lo, g[0].hi], ["down", 97.5, 99]);
+});
+
+ok("techProfile：權重攤在高低區間、總量守恆、POC 與價值區、techProfileShare", () => {
+  const bars = [bar("a", 10, 20, 10, 15, 100), bar("b", 14, 16, 14, 15, 300)];
+  const p = S.techProfile(bars, 10);     // 每格寬 1；a 每格 10；b 攤在 14–16 兩格各 150
+  close(p.total, 400); close(p.bins.reduce((s, x) => s + x, 0), 400);
+  close(p.bins[0], 10); close(p.bins[4], 160); close(p.bins[5], 160);
+  assert.ok(p.poc === 14.5 || p.poc === 15.5); assert.ok(p.val <= 14 && p.vah >= 16);
+  close(S.techProfileShare(p, 14, 16), 0.8); close(S.techProfileShare(p, 10, 20), 1);
+  assert.equal(S.techProfile([], 10), null);
+  // 沒有金額時退成交量×均價；都沒有回 null
+  assert.equal(S.techW({ h: 3, l: 1, c: 2, v: 10, a: null }), 20);
+  assert.equal(S.techProfile([{ d: "a", o: 1, h: 2, l: 1, c: 2, a: null, v: null }], 4), null);
+});
+
+ok("techBig：≥2 倍前 20 根均值且實體過半；長紅取低、長黑取高", () => {
+  const ds = days(23); const bars = ds.map(d => bar(d, 10, 11, 9, 10, 100));
+  bars[20] = bar(ds[20], 10, 13, 9.8, 12.8, 250); bars[21] = bar(ds[21], 12.8, 13, 10, 10.2, 400); bars[22] = bar(ds[22], 10, 13, 9, 10.2, 900);
+  const g = R(S.techBig(bars, 2));
+  assert.deepEqual(g.map(x => [x.d, x.up, x.p]), [[ds[20], true, 9.8], [ds[21], false, 13]]);    // 第三根實體不足全距一半 → 不列
+  close(g[0].x, 2.5);
+});
+
+ok("techAvwap／techRound／techPivot：手算值", () => {
+  const bars = [bar("a", 10, 12, 9, 12, 100), bar("b", 20, 22, 19, 22, 300)];   // 均價 11、21
+  close(S.techAvwap(bars, 0), (11 * 100 + 21 * 300) / 400); close(S.techAvwap(bars, 1), 21);
+  assert.deepEqual(R(S.techRound(45557)), { step: 1000, below: 45000, above: 46000 });
+  assert.deepEqual(R(S.techRound(2180)), { step: 50, below: 2150, above: 2200 });
+  assert.deepEqual(R(S.techRound(227.5)), { step: 5, below: 225, above: 230 });
+  assert.deepEqual(R(S.techRound(200)), { step: 5, below: 195, above: 205 });
+  assert.equal(S.techRound(0), null);
+  const p = R(S.techPivot({ d: "x", h: 110, l: 90, c: 100 }));
+  assert.deepEqual([p.p, p.r1, p.s1, p.r2, p.s2], [100, 110, 90, 120, 80]);
+});
+
+ok("techOptOi：只取一般時段、最近月契約；買賣權各取未平倉最大履約價", () => {
+  const r = (ct, cp, k, oi, sess = "position") => ({ contract_date: ct, call_put: cp, strike_price: k, open_interest: oi, trading_session: sess });
+  const o = R(S.techOptOi([r("202612", "call", 46000, 500), r("202612", "call", 47000, 900), r("202612", "put", 44000, 800), r("202612", "put", 45000, 300),
+    r("202701", "call", 50000, 99999), r("202612W1", "put", 43000, 99999), r("202612", "call", 48000, 99999, "after_market"), r("202612", "x", 1, 1)]));
+  assert.deepEqual(o, { ct: "202612", call: { k: 47000, oi: 900 }, put: { k: 44000, oi: 800 } });
+  assert.equal(S.techOptOi([]), null);
+});
+
+ok("techForeign／techForeignStats：只收外資、淨額＝多−空、變化與百分位", () => {
+  const ds = days(25);
+  const rows = ds.flatMap((d, i) => [
+    { date: d, futures_id: "TX", institutional_investors: "外資", long_open_interest_balance_volume: 1000 + i * 10, short_open_interest_balance_volume: 3000 },
+    { date: d, futures_id: "TX", institutional_investors: "投信", long_open_interest_balance_volume: 9, short_open_interest_balance_volume: 1 },
+    { date: d, futures_id: "MTX", institutional_investors: "外資", long_open_interest_balance_volume: 5, short_open_interest_balance_volume: 1 }]);
+  const s = S.techForeign(rows, "TX"); assert.equal(s.length, 25); assert.equal(s[0].net, -2000); assert.equal(s[24].net, -1760);
+  const st = R(S.techForeignStats(s, 240));
+  assert.deepEqual([st.net, st.d1, st.d5, st.d20, st.pct, st.n], [-1760, 10, 50, 200, 100, 25]);
+  assert.equal(S.techForeignStats([], 240), null); assert.equal(S.techForeignStats([s[0]], 240).d1, null);
+});
+
+ok("techMerge：相近併檔、種類數、支撐由近到遠、壓力由近到遠、現價落在區間內另列", () => {
+  const lv = [{ p: 90, kind: "ma", label: "a" }, { p: 90.5, kind: "fib", label: "b" }, { p: 80, kind: "ma", label: "c" }, { p: 110, kind: "swing", label: "d" },
+    { p: 120, kind: "swing", label: "e" }, { lo: 99, hi: 101, kind: "gap", label: "g" }, { p: 0, kind: "ma", label: "bad" }];
+  const z = S.techMerge(lv, 100, 1);
+  assert.deepEqual(R(z.sup.map(q => [q.lo, q.hi, q.kinds])), [[90, 90.5, 2], [80, 80, 1]]);
+  assert.deepEqual(R(z.res.map(q => q.lo)), [110, 120]);
+  assert.equal(z.at.length, 1); close(z.sup[0].dist, -9.5); close(z.res[0].dist, 10);
+  assert.equal(S.techZoneText({ lo: 90, hi: 90.5 }), "90.00–90.50"); assert.equal(S.techZoneText({ lo: 45000, hi: 45000.2 }), "45,000");
+});
+
+ok("techAnalyze：合成序列跑完整流程——十年線需 2400 日、各方法都有產出、支撐都低於現價而壓力都高於現價", () => {
+  const mk = nn => { const ds = days(nn, "2015-01-01"); let c = 100; return ds.map((d, i) => { const o = c; c = Math.max(20, c + Math.sin(i / 17) * 2 + Math.sin(i / 3) * 0.8 + 0.03); const h = Math.max(o, c) + 0.6, l = Math.min(o, c) - 0.6; return bar(d, o, h, l, c, 1e8 * (1 + (i % 23 === 0 ? 3 : 0)), 1e6); }); };
+  const A = S.techAnalyze(mk(2500), { per: "D", span: 240, opt: { ct: "202612", call: { k: 400, oi: 9 }, put: { k: 50, oi: 8 } }, foreign: [] });
+  assert.ok(A && A.price > 0);
+  assert.ok(A.mas.find(m => m.n === 2400).v > 0, "2500 根應算得出十年線");
+  for (const q of A.zones.sup) assert.ok(q.hi < A.price); for (const q of A.zones.res) assert.ok(q.lo > A.price);
+  for (let i = 1; i < A.zones.sup.length; i++) assert.ok(A.zones.sup[i].hi < A.zones.sup[i - 1].hi);
+  const kinds = new Set([...A.zones.sup, ...A.zones.res, ...A.zones.at].flatMap(q => q.items.map(i => i.kind)));
+  for (const k of ["ma", "swing", "fib", "vp", "vwap", "round", "pp", "opt"]) assert.ok(kinds.has(k), "缺方法 " + k);
+  for (const q of [...A.zones.sup, ...A.zones.res]) assert.ok(q.share >= 0 && q.share <= 1.0000001);
+  const B2 = S.techAnalyze(mk(300), { per: "W", span: 240 });
+  assert.equal(B2.mas.find(m => m.n === 2400).v, null, "不足 2400 日不得算出十年線"); assert.ok(B2.pbars.length < 60);
+  assert.equal(S.techAnalyze(mk(10), {}), null);
+});
+
+// ---------- 靜態守門 ----------
+const s0 = html.indexOf("// ================= 技術分析 tab"), s1 = html.indexOf("// ================= 選股二 tab");
+assert.ok(s0 > 0 && s1 > s0, "找不到技術分析 tab 區段");
+const sec = html.slice(s0, s1);
+
+ok("tab 註冊：tech 排在 revenue 之後、dates 之前；SUBS.tech 帶標示句；render() 有自己的分支；頂列 stats 清空", () => {
+  assert.ok(html.includes('["revenue","月營收"],["tech","技術分析"],["dates","日期"]'));
+  const sub = html.match(/^\s*tech:"([^"]*)",/m); assert.ok(sub && sub[1].includes("AI 研判，未經回測，非保證"));
+  assert.ok(html.includes('else if (state.tab === "tech") techRender();'));
+  assert.ok(/state\.tab === "tech"\)\{\n[^\n]*\n\s*el\.innerHTML = "";/.test(html));
+});
+
+ok("標示句：techRender 一開始就組出 tech-label，三種狀態（未載入 token／查詢中或失敗／有資料）都帶", () => {
+  const f = sec.slice(sec.indexOf("function techRender(){"));
+  assert.ok(f.indexOf("tech-label") < f.indexOf("if (!fmToken())"));
+  assert.ok(/let h = `<div class="tech">\$\{label\}/.test(f));
+});
+
+ok("網路：只有 techFetch 一處 fetch、只打 TECH_API；techRender 不呼叫 techQuery（切 tab 零請求）；load() 不碰", () => {
+  assert.equal(sec.split("fetch(").length - 1, 1);
+  assert.ok(sec.includes('const TECH_API = "https://api.finmindtrade.com/api/v4/data";'));
+  assert.equal((sec.match(/https?:\/\//g) || []).length, 1, "區段內只允許 TECH_API 一個網址");
+  const rf = sec.slice(sec.indexOf("function techRender(){"), sec.indexOf("// 事件：document 級委派"));
+  assert.ok(!rf.includes("techQuery(") && !rf.includes("techFetch("));
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.ok(csp.includes("https://api.finmindtrade.com"));
+});
+
+ok("機密與隱私：token 只經 fmToken() 進 query；區段內不碰 localStorage／sessionStorage／持股清單／location／console", () => {
+  assert.equal(sec.split("fmToken()").length - 1, 3);    // techFetch 組 query、techQuery 守門、techRender 守門
+  for (const bad of ["localStorage", "sessionStorage", "HOLD_KEY", "pm_holdings", "location.", "console.", "history."]) assert.ok(!sec.includes(bad), bad);
+  assert.ok(!/Error\([^)]*(p\.toString|TECH_API)/.test(sec), "錯誤訊息不得帶網址");
+});
+
+ok("安全：區段內 ${…} 直接引用資料欄位者必須包在 esc／tech* 格式函式內；控制項值過白名單", () => {
+  const bad = [...sec.matchAll(/\$\{\s*((?:d|q|i|b|m|st|A)\.[A-Za-z0-9_.]+)\s*\}/g)].map(m => m[1])
+    .filter(x => !/^(q\.kinds|q\.items\.length|st\.pct|st\.n|m\.n|d\.bars\.length|A\.zones\.at\.length|m\.nm|d\.futId|d\.name)$/.test(x));
+  // m.nm／d.futId／d.name 只用來組中間字串（label、title），輸出時才過 esc：
+  assert.ok(sec.includes("esc(i.label)") && sec.includes("esc(title)"));
+  assert.deepEqual(bad, []);
+  assert.ok(sec.includes("TECH_CODE_RE.test(v)") && sec.includes("TECH_INDEX[ds.techidx]") && sec.includes("TECH_FUT[ds.techfut]"));
+});
+
+ok("CSS：一律 .tech-* 前綴；支撐／壓力帶不用漲跌的紅綠色票", () => {
+  const c0 = html.indexOf("/* 技術分析 tab"), c1 = html.indexOf("</style>");
+  assert.ok(c0 > 0 && c1 > c0);
+  const css = html.slice(c0, c1);
+  for (const m of css.matchAll(/(^|[},])\s*(\.[a-zA-Z][\w-]*)/gm)) assert.ok(m[2].startsWith(".tech-"), m[2]);
+  for (const line of css.split("\n").filter(l => /\.tech-z[srat]/.test(l))) assert.ok(!/#ef5b5b|#2fbf71/i.test(line), line);
+});
+
+ok("index.html 內嵌 script 整段可編譯", () => {
+  const m = html.match(/<script>([\s\S]*?)<\/script>/); assert.ok(m); new vm.Script(m[1], { filename: "index.html<script>" });
+});
+console.log(`\n${n} 項全部通過`);
