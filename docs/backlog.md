@@ -21,7 +21,6 @@
 - RS「100 為分界」與「強度」的口徑提示放在 `title` 與收合說明，手機上不展開看不到。
 - 連續上榜天數的交易日判斷依賴 `series.json`／`sector_ranges_lite.json` 的日期清單；兩者都讀不到的那一班，國定假日會被當成缺口（天數偏少）。未接家族休市行事曆。
 - 390 寬、字級 130%、流入側的收合首屏可見列數由 4 變 3（其餘組合不變）。
-- 上線後回查：合併後第一次排程產出的 `data/overview/latest.json` 是否帶第一批的 `metrics`／`m`／`px` 與第二批的 `streak`／`streak_from`／C 的 `m.net`／`rank_label`，且 `streak` 與每日快照相符；線上頁面 375 寬截圖。
 - 上游現象（未查因）：2026-11-27 `aetf/diff.json` 中 00406A 的 8046、3037 兩筆 `zh`／`val` 為 `null`，去重後合計未計入這兩筆（`net_skipped`）。
 - 驗收（對 f7e1f07）非阻擋項，未修：
   - `net_skipped`（合計未計入的筆數）只在收合說明揭露，列上看不到。
@@ -32,8 +31,8 @@
   - 後端測試 `test_s9_C_dedup_net_counts_each_etf_stock_once_per_industry` 裡 `assert net != bad` 的迴圈沒有鑑別力（前面已斷言等於 9.2）。
 
 ## 上線後尚未回查
-- 市場總覽資金流出側：排程產出的 `data/overview/latest.json` 是否帶 `out`、內容是否合理（PR #40，2026-11-13 上線）。
-- 早場彙總美股閘門：`us_gate` 欄位在真實 am 場的首次實跑（PR #43，2026-11-18 上線）。
+（2026-11-30 已回查並結案：交集表兩批的新欄位——11/30 晚間 diag 班產出資料日 2026-11-30，帶 `metrics`／`m`／`px`／`streak`／`rank_label`／C 的 `m.net`，連續天數隨日遞增；流出側 `out` 與早場 `us_gate` 亦已見於排程產出。）
+- 交集列的次產業名稱可能很長（例「網路設備(如數據機、網路卡、閘道器、路由器、網路電話)」），在手機上一個條目佔數行；可考慮截到括號前。2026-11-30 線上觀察。
 
 ## 文件缺口
 - `CLAUDE.md` 只有 8 個 tab 有錨點段，其餘（insight、screen、diag、dates、rrgd、lending、broker 等）只指向 README（2026-11-28 瘦身時發現）。
