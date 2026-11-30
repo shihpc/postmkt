@@ -12,7 +12,7 @@ assert.ok(html.indexOf(B) > 0 && html.indexOf(E) > html.indexOf(B), "找不到 o
 const pure = html.slice(html.indexOf(B), html.indexOf(E));
 const sb = { console };
 vm.createContext(sb);
-new vm.Script(pure + "\nglobalThis.S = { OV_LABEL, OV_STATUS, OV_SUMFILE_RE, ovNum, ovDate, ovFmt, ovSigned, ovLabel, ovShapeOk, ovSide, OV_SIDES, ovSources, ovRows, ovSynthSection, ovUsGateNote, ovSumBadge, ovTotals, ovFutOi, ovMktbal, ovYmd, ovHoldLayer, ovHoldMatch, OV_TOP_N, ovShort, ovMetrics, ovVal, ovVals, ovMd, ovPx, ovEntry, ovIx, ovTop, ovSkipLines };").runInContext(sb);
+new vm.Script(pure + "\nglobalThis.S = { OV_LABEL, OV_STATUS, OV_SUMFILE_RE, ovNum, ovDate, ovFmt, ovSigned, ovLabel, ovShapeOk, ovSide, OV_SIDES, ovSources, ovRows, ovSynthSection, ovUsGateNote, ovSumBadge, ovTotals, ovFutOi, ovMktbal, ovYmd, ovHoldLayer, ovHoldMatch, OV_TOP_N, ovShort, ovMetrics, ovVal, ovVals, ovMd, ovPx, ovEntry, ovIx, ovTop, ovSkipLines, ovDShort, ovRankText };").runInContext(sb);
 const S = sb.S;
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -74,8 +74,8 @@ ok("ovRows：形狀不合的列丟棄、順序＝資料檔順序、via 攤平成
     { key: "紡織", count: 3, hits: ["A", "C", "E"], via: { C: ["人造纖維"], E: ["領先"] } },
     { key: "2330", name: "台積電", count: 2, hits: ["a", 5] }, { key: 5, count: 2, hits: [] }, { key: "x", count: "2", hits: [] }, { key: "y", count: 2 },
   ] }));
-  assert.deepEqual(r, [{ key: "紡織", name: "", count: 3, hits: ["A", "C", "E"], via: "C：人造纖維；E：領先", px: null },
-    { key: "2330", name: "台積電", count: 2, hits: ["a"], via: "", px: null }]);   // px（§8.4）：舊檔沒有 → null
+  assert.deepEqual(r, [{ key: "紡織", name: "", count: 3, hits: ["A", "C", "E"], via: "C：人造纖維；E：領先", streak: 0, px: null },
+    { key: "2330", name: "台積電", count: 2, hits: ["a"], via: "", streak: 0, px: null }]);   // px（§8.4）：舊檔沒有 → null
 });
 ok("ovSynthSection：只取「盤勢綜合研判」一節，到下一個 ## 或 --- 為止", () => {
   const t = "## 精華 alpha 標的\n\n### 1. 1303 南亞\n- x\n\n---\n\n## 盤勢綜合研判\n1. 甲\n2. 乙\n\n---\n*免責*";
@@ -373,16 +373,16 @@ ok("§8 ovShort／ovMd：來源短名取「：」「（」之前；日期縮成 
 });
 ok("§8 ovMetrics：形狀不合的丟棄、digits 夾在 0–4（否則 2）、signed 只認 true；舊檔沒有 metrics → []", () => {
   assert.deepEqual(J(S.ovMetrics({ metrics: [MT("a", "甲", "億", 1, true), { k: "b", label: 5, unit: null, digits: 9, signed: "yes" }, { label: "沒 k" }, null, "x", { k: "" }] })),
-    [{ k: "a", label: "甲", unit: "億", digits: 1, signed: true }, { k: "b", label: "", unit: "", digits: 2, signed: false }]);
+    [{ k: "a", label: "甲", unit: "億", tip: "", digits: 1, signed: true }, { k: "b", label: "", unit: "", tip: "", digits: 2, signed: false }]);
   for (const x of [null, {}, { metrics: "x" }, { metrics: {} }]) assert.deepEqual(J(S.ovMetrics(x)), []);
 });
 ok("§8 ovVal／ovVals：數值先過有限數檢查（字串／NaN／null →「—」）、signed 才帶號與方向、四捨五入到 0 不帶負號", () => {
   const m = MT("v", "甲", "億", 2, true), u = MT("v", "乙", "分", 1, false);
-  assert.deepEqual(J(S.ovVal(m, 12.714)), { label: "甲", unit: "億", text: "+12.71", sign: 1 });
-  assert.deepEqual(J(S.ovVal(m, -1563.2)), { label: "甲", unit: "億", text: "-1,563.20", sign: -1 });
-  assert.deepEqual(J(S.ovVal(m, -0.004)), { label: "甲", unit: "億", text: "0.00", sign: 0 });
-  assert.deepEqual(J(S.ovVal(u, 77.84)), { label: "乙", unit: "分", text: "77.8", sign: 0 });        // 非 signed：不帶號、不著色
-  for (const bad of ["1", NaN, Infinity, null, undefined, {}, true]) assert.deepEqual(J(S.ovVal(m, bad)), { label: "甲", unit: "億", text: "—", sign: 0 });
+  assert.deepEqual(J(S.ovVal(m, 12.714)), { label: "甲", unit: "億", tip: "", text: "+12.71", sign: 1 });
+  assert.deepEqual(J(S.ovVal(m, -1563.2)), { label: "甲", unit: "億", tip: "", text: "-1,563.20", sign: -1 });
+  assert.deepEqual(J(S.ovVal(m, -0.004)), { label: "甲", unit: "億", tip: "", text: "0.00", sign: 0 });
+  assert.deepEqual(J(S.ovVal(u, 77.84)), { label: "乙", unit: "分", tip: "", text: "77.8", sign: 0 });        // 非 signed：不帶號、不著色
+  for (const bad of ["1", NaN, Infinity, null, undefined, {}, true]) assert.deepEqual(J(S.ovVal(m, bad)), { label: "甲", unit: "億", tip: "", text: "—", sign: 0 });
   assert.deepEqual(J(S.ovVals([m, MT("w", "丙", "", 0)], { m: { v: 1, w: "<img>" } })).map(x => x.text), ["+1.00", "—"]);
   assert.deepEqual(J(S.ovVals([m], { m: { __proto__: null } })).map(x => x.text), ["—"]);
   for (const it of [null, {}, { m: null }, { m: [1] }, { m: "x" }]) assert.deepEqual(J(S.ovVals([m], it)), []);   // 舊檔：沒有 m → 不顯示數值
@@ -401,10 +401,10 @@ ok("§8 ovIx：每列只列命中且計入的來源（順序＝hits）、數值�
   const [f, w] = ix, by = Object.fromEntries(f.entries.map(e => [e.id, e]));
   assert.deepEqual(f.entries.map(e => e.shared), [true, true, false, false]);                        // A、B 同組（法人資金流）→ 畫面歸在一起標「同組算 1 票」
   assert.deepEqual(w.entries.map(e => e.shared), [false, false]);                                    // 只中 A：不標
-  assert.deepEqual([by.A.short, by.A.rank, by.A.groupName, by.A.vals], ["產業鏈資金流", 1, "法人資金流", [{ label: "近5日淨額", unit: "億", text: "+12.71", sign: 1 }]]);
+  assert.deepEqual([by.A.short, by.A.rank, by.A.groupName, by.A.vals], ["產業鏈資金流", 1, "法人資金流", [{ label: "近5日淨額", unit: "億", tip: "", text: "+12.71", sign: 1 }]]);
   assert.deepEqual(by.B.vals.map(v => [v.label, v.text, v.unit, v.sign]), [["近5日日均", "+2.54", "億/日", 1], ["近20日日均", "0.00", "億/日", 0]]);
   assert.equal(by.B.rank, null);
-  assert.deepEqual(by.C.via, [{ name: "乳品", label: "主動淨額", unit: "億", text: "+2.25", sign: 1 }, { name: "飲料", text: "", unit: "", sign: 0 }]);   // viam 不是有限數 → 只列名稱
+  assert.deepEqual(by.C.via, [{ name: "乳品", label: "主動淨額", unit: "億", tip: "", text: "+2.25", sign: 1 }, { name: "飲料", text: "", unit: "", sign: 0 }]);   // viam 不是有限數 → 只列名稱
   assert.deepEqual([by.C.rank, by.C.vals, by.C.viaNote], [null, [], "各次產業金額；同一持股可能同屬多個次產業，不可相加"]);   // C 不帶合計與名次
   assert.equal(by.E.viaNote, ""); assert.equal(by.A.viaNote, "");
   assert.deepEqual(by.E.via.map(v => [v.name, v.text]), [["改善", ""]]); assert.deepEqual(by.E.vals.map(v => v.text), ["99.50", "—"]);
@@ -443,7 +443,7 @@ ok("§8 舊資料檔（沒有 metrics／m／rank／px）：照常列出命中來
 ok("§8 ovTop：有名次的來源列前 10 項、沒有名次的來源全列不截斷；順序＝資料檔順序；未計入的來源照樣可列", () => {
   { const g2 = S8(), e = g2.sectors.sources[4];
     e.items = Array.from({ length: 13 }, (_, i) => ({ key: "業" + String(i).padStart(2, "0"), via: ["領先"], m: { rs: 100 + i, mom: 100 } }));
-    assert.deepEqual(J(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N)).map(t => t.key), e.items.map(x => x.key));   // 13 項全列
+    assert.deepEqual(J(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N)).map(t => t.key), e.items.map(x => x.key).reverse());   // 13 項全列（§9.1-7：依第一個數值由大到小）
     e.items[12].rank = 1;                                                              // 只要有名次就照前 10
     assert.equal(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N).length, 10);
     e.items[12].rank = "1"; assert.equal(S.ovTop(S.ovSources(g2.sectors)[4], "2026-11-27", S.OV_TOP_N).length, 13); }
@@ -476,6 +476,7 @@ ok("§8 repo 內實際資料檔：每一列顯示的來源＝該列 hits、數�
       for (const e of r.entries){
         const s = srcBy[e.id], it = s.items.find(x => x.key === r.key);
         assert.ok(it, e.id + " " + r.key); assert.equal(e.rank, it.rank === undefined ? null : it.rank);
+        if (e.id === "C" && Object.keys(it.viam || {}).length === 1){ assert.equal(e.vals.length, 0); assert.equal(it.m.net, it.viam[it.via[0]]); continue; }   // 只有一個入選次產業：合計不另列
         assert.equal(e.vals.length, s.metrics.length);
         s.metrics.forEach((mt, k) => {
           const v = it.m[mt.k];
@@ -491,8 +492,9 @@ ok("§8 repo 內實際資料檔：每一列顯示的來源＝該列 hits、數�
     for (const s of S.ovSources(lay)){
       const top = S.ovTop(s, lay.base_date, S.OV_TOP_N);
       const ranked = s.items.some(x => Number.isInteger(x.rank) && x.rank > 0);
-      assert.deepEqual(J(top.map(t => t.key)), (ranked ? s.items.slice(0, 10) : s.items).map(x => x.key));
-      if (s.id === "C" && s.items.length) assert.ok(s.metrics.length === 0 && !s.items.some(x => "m" in x || "rank" in x), "C 不帶上卷合計與名次");
+      if (ranked) assert.deepEqual(J(top.map(t => t.key)), s.items.slice(0, 10).map(x => x.key));
+      else assert.deepEqual(J(top.map(t => t.key)).sort(), s.items.map(x => x.key).sort());      // 沒有名次：全列（順序另測，§9.1-7）
+      if (s.id === "C" && s.items.length) assert.ok(!s.items.some(x => "rank" in x), "C 不帶名次");
     }
   }
   assert.ok(nrow >= 4 && nv >= 10 && npx >= 1, `列 ${nrow}／數值 ${nv}／收盤 ${npx}`);
@@ -508,6 +510,7 @@ vm.createContext(rsb);
 new vm.Script(helpers + "\n" + pure + "\n" + renderSrc + "\nglobalThis.R = { ovTableHtml, ovSrcHtml, ovTopsHtml, ovDet, OV_OPEN, ovSources, esc };").runInContext(rsb);
 const R = rsb.R;
 const EVIL = '<img src=x onerror="window.__pwn=1">';
+const EVIL_NOTE = '<img src=vn onerror="window.__pwn=2">';
 ok("§8 渲染：交集表無 <table>／無橫捲容器、未命中的來源不出現（沒有「·」）、同組歸在一起標「同組算 1 票」、數值本體包在不換行的 .ov-vn", () => {
   const h = R.ovTableHtml(S8().sectors, false);
   assert.ok(!/<table|tblbox|<th|·<|>·/.test(h));
@@ -532,7 +535,7 @@ ok("§8 渲染：各來源清單——逐來源一個預設收合的 <details>�
   assert.equal(h.split("<details").length - 1, 2); assert.equal(s.split("<details").length - 1, 5);   // 沒有項目的來源（e 失敗、f 不納入）不列
   assert.ok(!/<details[^>]* open/.test(h + s), "預設收合");
   assert.ok(h.includes("12 項，列前 10 項") && h.split('class="ov-ix"').length - 1 === 11 && !h.includes('<span class="code">2311</span>'));
-  assert.ok(s.includes("｜未計入（過期不計）") && s.includes('data-ovdet="in:sec:D"') && s.includes("順序＝資料檔順序"));
+  assert.ok(s.includes("｜未計入（過期不計）") && s.includes('data-ovdet="in:sec:D"') && s.includes("｜資料檔順序") && s.includes("｜依名次") && s.includes("｜依RS-Ratio由大到小"));
   R.OV_OPEN["in:sec:D"] = true;
   assert.ok(/<details class="ov-det ov-top" data-ovdet="in:sec:D" open>/.test(R.ovTopsHtml(S8().sectors, false, "in:sec")), "開合狀態只看記憶體 OV_OPEN");
   delete R.OV_OPEN["in:sec:D"];
@@ -543,6 +546,7 @@ ok("§8 注入：名稱、來源名、metrics.label／unit、tag、via、viam �
     lay.note = EVIL; lay.base_date = EVIL;
     for (const s of lay.sources){
       s.name = EVIL + "：x"; s.group_name = s.group_name ? EVIL : undefined; s.date = EVIL; s.note = EVIL; s.unmapped = [EVIL];
+      if (s.via_note) s.via_note = EVIL_NOTE;
       for (const m of s.metrics || []){ m.label = EVIL; m.unit = EVIL; }
       for (const it of s.items){ it.name = EVIL; it.tag = EVIL; if (it.via){ it.viam = { [EVIL]: 1 }; it.via = [EVIL]; } if (it.px) it.px.date = EVIL; }
     }
@@ -553,6 +557,7 @@ ok("§8 注入：名稱、來源名、metrics.label／unit、tag、via、viam �
     R.ovSrcHtml(R.ovSources(g.sectors), g.sectors.base_date), R.ovSrcHtml(R.ovSources(g.stocks), g.stocks.base_date),
     R.ovTableHtml({ sources: [], rows: [], note: EVIL }, false), S.ovSkipLines(g.sectors).map(R.esc).join("")].join("\n");
   assert.ok(out.includes("&lt;img src=x onerror="), "惡意字串有被帶到畫面（已逃逸）");
+  assert.ok(out.includes("&lt;img src=vn onerror="), "via_note 有被帶到畫面（已逃逸）");
   assert.ok(!/<img|onerror="window/.test(out), "不得出現未逃逸的 <img> 或可執行的 onerror 屬性");
   const tags = new Set([...out.matchAll(/<\/?([a-zA-Z0-9]+)/g)].map(m => m[1]));
   assert.deepEqual([...tags].sort(), ["b", "button", "details", "div", "span", "summary"]);
@@ -567,7 +572,7 @@ ok("§8 讀碼：說明預設收合（常駐只留標示句、切換、基準日
   assert.equal(r.split("ovSrcHtml(").length - 1, 2); assert.ok(r.slice(iDet).indexOf("ovSrcHtml(") < r.slice(iDet).indexOf("ovTableHtml("));
   assert.ok(r.includes("ovSkipLines(sd.sectors).concat(ovSkipLines(sd.stocks))") && r.includes("skip.map(t => `<div>${esc(t)}</div>`)"));
   assert.ok(r.includes("基準日 ${esc(ovDate(j.date) || \"—\")}"));
-  assert.ok(r.includes("這些數值僅供對照，<b>不影響排序</b>") && r.includes("各來源清單") && !sec.includes("各來源前幾名") && r.includes("不可相加，故不列上卷合計與名次") && r.includes("不另排序不計分"));
+  assert.ok(r.includes("這些數值僅供對照，<b>不影響排序</b>") && r.includes("各來源清單") && !sec.includes("各來源前幾名") && r.includes("不代表整個產業的主動淨額；只有一個入選次產業時與其金額相同、不另列；不列名次") && r.includes("有名次者依名次，其餘依數值 · 不計分"));
   assert.ok(r.indexOf("ovTableHtml(sd.stocks, true)") < r.indexOf("ovTopsHtml(sd.sectors, false") && r.indexOf("ovTopsHtml(sd.stocks, true") < r.indexOf("ovHoldHtml(j)"));
   assert.ok(renderSrc.includes('${OV_OPEN[id] ? " open" : ""}'), "<details> 預設不帶 open");
   const tg = sec.slice(sec.indexOf('document.addEventListener("toggle"'), sec.indexOf("// 兩側切換（document 級委派"));
@@ -581,5 +586,227 @@ ok("§8 讀碼：說明預設收合（常駐只留標示句、切換、基準日
     const i = html.indexOf("function " + fn + "("), b = html.slice(i, html.indexOf("\n}\n", i));
     assert.ok(i > 0 && !/OV_OPEN|ovdet/.test(b), fn);
   }
+});
+
+// ====================== §9：交集表改版第二批（2026-11-30）——連續 N 日、C 去重後合計、名次方向與母數、資料日短標、短名、口徑提示、清單排序 ======================
+const MT9 = (k, label, unit, digits, signed, tip) => ({ ...MT(k, label, unit, digits, signed), ...(tip ? { tip } : {}) });
+const S9 = () => {
+  const g = S8();
+  const [A, B, C, , E] = g.sectors.sources, [a, d, e] = g.stocks.sources;
+  Object.assign(A, { rank_label: "淨買", n: 10 }); B.list_desc = true;
+  Object.assign(C, { metrics: [MT9("net", "入選次產業合計", "億", 2, true, "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額")], via_note: "次產業金額不可相加；合計已去重，只含入選次產業", list_desc: true });
+  C.items[0].m = { net: 2.25 }; C.items[0].viam = { "乳品": 2.25, "飲料": 1.5 }; C.short = "主動 ETF 次產業";
+  Object.assign(E, { metrics: [MT9("rs", "RS-Ratio", "", 2, false, "100 為分界"), MT9("mom", "RS-Momentum", "", 2, false, "100 為分界")], list_desc: true });
+  Object.assign(a, { rank_label: "同步買超", metrics: [MT("f", "外資", "億", 2, true), MT("t", "投信", "億", 2, true), MT9("str", "強度", "億", 2, false, "＝外資與投信金額較小者")] });
+  Object.assign(d, { short: "月營收", list_desc: true });
+  Object.assign(e, { status: "valid", counted: true, date: "2026-11-20", n: 20, rank_label: "大戶增加", metrics: [MT("hdw", "大戶持股比率週變化", "百分點", 2, true)],
+    items: [{ key: "2301", name: "股0", rank: 20, m: { hdw: 0.31 }, px: null }] });
+  g.sectors.rows[0].streak = 4; g.sectors.rows[1].streak = 1; g.sectors.streak_from = "2026-11-12";
+  g.stocks.rows[0] = { ...g.stocks.rows[0], count: 3, hits: ["a", "d", "e"], streak: 12 }; g.stocks.streak_from = "2026-11-12";
+  return g;
+};
+ok("§9.1-1 ovRows／ovIx：streak 只認 ≥2 的整數（1、缺、字串、小數、負數 → 0＝不顯示）", () => {
+  const g = S9();
+  assert.deepEqual(J(S.ovIx(g.sectors)).map(r => r.streak), [4, 0]); assert.equal(J(S.ovIx(g.stocks))[0].streak, 12);
+  g.sectors.rows[0].streak = 9999; assert.equal(S.ovRows(g.sectors)[0].streak, 9999);
+  for (const bad of [1e99, 10000, 2 ** 53, Infinity]){ g.sectors.rows[0].streak = bad; assert.equal(S.ovRows(g.sectors)[0].streak, 0, String(bad));
+    assert.ok(!R.ovTableHtml(g.sectors, false).includes("ov-stk"), "過大的值不顯示（否則撐出橫捲）"); }
+  for (const bad of [1, 0, -3, "5", 2.5, null, undefined, NaN, true, {}]){ g.sectors.rows[0].streak = bad; assert.equal(S.ovRows(g.sectors)[0].streak, 0, String(bad)); }
+  assert.deepEqual(J(S.ovRows(S8().sectors)).map(r => r.streak), [0, 0]);                           // 第一批格式的檔沒有 streak
+});
+ok("§9.1-3 ovRankText：有方向詞 →「淨買第 2／10」（母數＝來源 n）；n 不合或小於名次不寫母數；舊檔沒有 rank_label →「第 N 名」", () => {
+  assert.equal(S.ovRankText({ rankLabel: "淨買", n: 10 }, 2), "淨買第 2／10");
+  assert.equal(S.ovRankText({ rankLabel: "大戶增加", n: 20 }, 20), "大戶增加第 20／20");
+  assert.equal(S.ovRankText({ rankLabel: "同步買超", n: 3 }, 5), "同步買超第 5");                        // 名次大於清單長度（來源檔有被丟棄的壞代號）：不寫母數
+  for (const n of [null, "10", 2.5, NaN, undefined]) assert.equal(S.ovRankText({ rankLabel: "淨賣", n }, 2), "淨賣第 2");
+  assert.equal(S.ovRankText({ rankLabel: "", n: 10 }, 2), "第 2 名"); assert.equal(S.ovRankText({ rankLabel: "淨買", n: 10 }, null), "");
+  const g = S9(), ix = J(S.ovIx(g.sectors)), st = J(S.ovIx(g.stocks))[0];
+  assert.deepEqual(ix.map(r => r.entries[0].rankText), ["淨買第 1／10", "淨買第 8／10"]);
+  assert.deepEqual(st.entries.map(e => [e.id, e.rank, e.rankText]), [["a", 1, "同步買超第 1／12"], ["d", null, ""], ["e", 20, "大戶增加第 20／20"]]);
+  for (const bad of [5, null, {}, ["x"], "  "]){ g.sectors.sources[0].rank_label = bad; assert.equal(J(S.ovIx(g.sectors))[0].entries[0].rankText, "第 1 名", String(bad)); }
+  assert.deepEqual(J(S.ovIx(S8().sectors)).map(r => r.entries[0].rankText), ["第 1 名", "第 8 名"]);     // 第一批格式
+});
+ok("§9.1-4／5 ovDShort 與短名：來源資料日與基準日不同才標（月頻「10 月」、日期 MM/DD）；月營收短名用來源的 short，沒有就退回名稱推導", () => {
+  assert.equal(S.ovDShort("2026-10", "2026-11-27"), "10 月"); assert.equal(S.ovDShort("2026-01", null), "1 月"); assert.equal(S.ovDShort("2026-13", "2026-11-27"), "");
+  assert.equal(S.ovDShort("2026-11-20", "2026-11-27"), "11/20"); assert.equal(S.ovDShort("2026-11-27", "2026-11-27"), "");
+  for (const bad of [null, undefined, 5, "<img>", "2026/11/20", {}]) assert.equal(S.ovDShort(bad, "2026-11-27"), "");
+  assert.equal(S.ovDShort("2026-11-20", "<x>"), "");                                                  // 無從比對就不標
+  const st = J(S.ovIx(S9().stocks))[0];
+  assert.deepEqual(st.entries.map(e => [e.id, e.short, e.dnote]), [["a", "外資投信同步買超 Top30", ""], ["d", "月營收", "10 月"], ["e", "千張大戶週增前 20", "11/20"]]);
+  assert.ok(J(S.ovIx(S9().sectors)).every(r => r.entries.every(e => e.dnote === "")));
+  const g = S9(); for (const bad of [5, null, "", "  ", {}]){ g.stocks.sources[1].short = bad; assert.equal(S.ovSources(g.stocks)[1].short, "月營收 Beat／高預期仍Beat"); }
+  assert.equal(J(S.ovIx(S8().stocks))[0].entries[1].short, "月營收 Beat／高預期仍Beat");                 // 第一批格式：沒有 short
+});
+ok("§9.1-2／6 C 的去重後合計照 metrics 通用渲染；metrics.tip 只收字串", () => {
+  const c = J(S.ovIx(S9().sectors))[0].entries.find(e => e.id === "C");
+  assert.deepEqual(c.vals, [{ label: "入選次產業合計", unit: "億", tip: "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額", text: "+2.25", sign: 1 }]);
+  assert.equal(c.rank, null); assert.equal(c.rankText, ""); assert.equal(c.viaNote, "次產業金額不可相加；合計已去重，只含入選次產業");
+  assert.deepEqual(J(S.ovMetrics({ metrics: [{ k: "a", tip: 5 }, { k: "b", tip: "提示" }] })).map(m => m.tip), ["", "提示"]);
+  assert.equal(c.short, "主動 ETF 次產業");
+  const g = S9(); g.sectors.sources[2].items[0].m = { net: null };
+  assert.equal(J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C").vals[0].text, "—");
+  // 有合計且只有一個次產業帶金額：沒有可相加的東西 → 不附說明句（省一行）；沒有合計的舊檔照舊附
+  g.sectors.sources[2].items[0].m = { net: 2.25 }; g.sectors.sources[2].items[0].viam = { "乳品": 2.25 };
+  { const e1 = J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C");
+    assert.equal(e1.viaNote, ""); assert.deepEqual(e1.vals, [], "只有一個入選次產業：合計那一格不顯示（與次產業金額同一個數字）");
+    assert.deepEqual(e1.via.map(v => [v.name, v.text]), [["乳品", "+2.25"], ["飲料", ""]]);
+    const h1 = R.ovTableHtml(g.sectors, false); assert.ok(!h1.includes("入選次產業合計") && h1.includes('乳品 <b class="ov-vn"><span class="up">+2.25</span> 億</b>'));
+    assert.ok(!R.ovTopsHtml(g.sectors, false, "x", "in").includes(">入選次產業合計</span>"), "清單條目同樣不顯示");
+    assert.equal(S.ovTop(S.ovSources(g.sectors)[2], "2026-11-27", 10, "in").order, "desc", "m.net 仍在、清單排序照用");
+    g.sectors.sources[2].items[0].viam = { "乳品": "x" };           // 唯一的次產業金額不是有限數：合計照常顯示（否則整列沒有數字）
+    assert.equal(J(S.ovIx(g.sectors))[0].entries.find(e => e.id === "C").vals.length, 1); }
+  assert.equal(J(S.ovIx(S8().sectors))[0].entries.find(e => e.id === "C").viaNote, "各次產業金額；同一持股可能同屬多個次產業，不可相加");
+});
+ok("§9.1-7 ovTop：沒有名次的來源依第一個數值排序顯示（list_desc；舊檔依側別）、null 最後、同值依鍵；有名次與沒有數值的來源不動；不改資料檔順序", () => {
+  const mk = (extra, items) => ({ base_date: "2026-11-27", sources: [{ id: "B", name: "來源", group: "B", status: "valid", counted: true, date: "2026-11-27", n: items.length,
+    metrics: [MT("v", "甲值", "億", 2, true), MT("w", "乙值", "億", 2, true)], items, ...extra }], rows: [] });
+  const items = () => [{ key: "丁", m: { v: 1, w: 9 } }, { key: "乙", m: { v: null, w: 1 } }, { key: "丙", m: { v: 5, w: 0 } }, { key: "甲", m: { v: 5, w: 3 } },
+    { key: "戊", m: { v: -2, w: 7 } }, { key: "己" }, { key: "庚", m: { v: "9" } }];
+  const run = (extra, side) => { const lay = mk(extra, items()); const t = S.ovTop(S.ovSources(lay)[0], lay.base_date, 3, side); return [t.map(x => x.key).join(""), t.order, t.by, lay]; };
+  assert.deepEqual(run({ list_desc: true }, "in").slice(0, 3), ["丙甲丁戊乙己庚", "desc", "甲值"]);   // 5,5（同值依鍵：丙<甲 以字元碼）,1,-2，其後無值者依鍵
+  assert.deepEqual(run({ list_desc: false }, "in").slice(0, 3), ["戊丁丙甲乙己庚", "asc", "甲值"]);
+  assert.deepEqual(run({ list_desc: true }, "out").slice(0, 3), ["丙甲丁戊乙己庚", "desc", "甲值"]);  // 來源明示方向時不看側別
+  assert.deepEqual(run({}, "in").slice(0, 2), ["丙甲丁戊乙己庚", "desc"]);                              // 舊檔沒有 list_desc：流入側由大到小
+  assert.deepEqual(run({}, "out").slice(0, 2), ["戊丁丙甲乙己庚", "asc"]);                             // ……流出側由小到大
+  assert.deepEqual(run({ list_desc: "true" }, "out").slice(0, 2), ["戊丁丙甲乙己庚", "asc"]);          // 形狀不合當作沒有
+  assert.ok("丙" < "甲" && "乙" < "己" && "己" < "庚");
+  const [, , , lay] = run({ list_desc: true }, "in");
+  assert.deepEqual(lay.sources[0].items.map(x => x.key), ["丁", "乙", "丙", "甲", "戊", "己", "庚"], "資料檔 items 順序不變");
+  // 沒有數值欄（D）或全部沒有有限數（舊檔）→ 資料檔順序；有名次 → 依名次、列前 n 項，不重排
+  assert.deepEqual(run({ metrics: [] }, "in").slice(0, 3), ["丁乙丙甲戊己庚", "file", ""]);
+  { const lay = mk({}, items().map(x => ({ key: x.key }))); const t = S.ovTop(S.ovSources(lay)[0], null, 3, "out"); assert.deepEqual([t.map(x => x.key).join(""), t.order], ["丁乙丙甲戊己庚", "file"]); }
+  { const lay = mk({ list_desc: false }, items().map((x, i) => ({ ...x, rank: i + 1 }))); const t = S.ovTop(S.ovSources(lay)[0], null, 3, "out");
+    assert.deepEqual([t.map(x => x.key).join(""), t.order, t.by], ["丁乙丙", "rank", ""]); }
+  // C：排序鍵＝去重後合計；D：沒有數值維持原順序
+  const g = S9(), C = g.sectors.sources[2];
+  C.items = [{ key: "甲", via: ["x"], m: { net: 3.63 } }, { key: "乙", via: ["y"], m: { net: 9.2 } }, { key: "丙", via: ["z"], m: { net: 4.89 } }];
+  assert.deepEqual(S.ovTop(S.ovSources(g.sectors)[2], "2026-11-27", 10, "in").map(t => t.key), ["乙", "丙", "甲"]);
+  assert.equal(S.ovTop(S.ovSources(g.sectors)[3], "2026-11-27", 10, "in").order, "file");
+});
+ok("§9 渲染：連續 N 日（中性色、N=1 不顯示）、名次短語、資料日短標、月營收短名、口徑提示在 title 與收合說明、去重後合計與說明句", () => {
+  const g = S9(), h = R.ovTableHtml(g.sectors, false), t = R.ovTableHtml(g.stocks, true);
+  assert.ok(h.includes('<span class="ov-cnt"><span class="ov-stk">連續 4 日</span>清單數 3</span>') && h.includes('<span class="ov-cnt">清單數 2</span>'));
+  assert.equal(h.split("連續").length - 1, 1, "N=1 不顯示"); assert.ok(!/ov-stk[^>]*(up|down)|class="(up|down)">連續/.test(h + t), "連續天數中性色");
+  assert.ok(t.includes('<span class="ov-stk">連續 12 日</span>清單數 3'));
+  assert.ok(h.includes('<b class="ov-vn">淨買第 1／10</b>') && h.includes('<b class="ov-vn">淨買第 8／10</b>') && !/第 \d+ 名/.test(h + t));
+  assert.ok(t.includes('<b class="ov-vn">同步買超第 1／12</b>') && t.includes('<b class="ov-vn">大戶增加第 20／20</b>'));
+  assert.ok(t.includes('<span class="ov-eid"><b>d</b> 月營收 <span class="ov-sub ov-dn">10 月</span></span>') && t.includes('<span class="ov-v ov-tag">高預期仍Beat</span>'));
+  assert.ok(t.includes('千張大戶週增前 20 <span class="ov-sub ov-dn">11/20</span>') && !h.includes("ov-dn"), "日頻且同日的來源不標");
+  assert.ok(t.includes('<span class="ov-vl" title="＝外資與投信金額較小者">強度</span>') && h.includes('<span class="ov-vl" title="100 為分界">RS-Ratio</span>'));
+  assert.ok(h.includes('<span class="ov-vl" title="只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額">入選次產業合計</span> <b class="ov-vn"><span class="up">+2.25</span> 億</b>'));
+  assert.equal(h.split("次產業金額不可相加；合計已去重，只含入選次產業").length - 1, 1); assert.ok(!h.includes("同一持股可能同屬多個次產業"));
+  const src = R.ovSrcHtml(R.ovSources(g.stocks), g.stocks.base_date, g.stocks.streak_from);
+  assert.ok(src.includes("以每日快照計，快照自 2026-11-12 起；只是天數，不影響排序。") && src.includes("口徑：強度 ＝外資與投信金額較小者"));
+  assert.ok(R.ovSrcHtml(R.ovSources(g.sectors), g.sectors.base_date, g.sectors.streak_from).includes("口徑：RS-Ratio 100 為分界；RS-Momentum 100 為分界"));
+  { const k = S9(); k.sectors.sources[2].net_skipped = 2; assert.ok(R.ovSrcHtml(R.ovSources(k.sectors), "2026-11-27").includes("範圍內有 2 筆持股變動的來源檔沒有金額，未計入"));
+    for (const bad of [0, -1, "2", 1.5, null, "<img>"]){ k.sectors.sources[2].net_skipped = bad; assert.ok(!R.ovSrcHtml(R.ovSources(k.sectors), "2026-11-27").includes("未計入</span>"), String(bad)); } }
+  for (const bad of [undefined, null, "<img>", 5, "2026-11"]) assert.ok(!R.ovSrcHtml(R.ovSources(g.stocks), g.stocks.base_date, bad).includes("快照自"), String(bad));
+  // 各來源清單：副標寫明順序；沒有名次的來源依數值、有名次的依名次
+  const tops = R.ovTopsHtml(g.sectors, false, "in:sec", "in");
+  assert.ok(tops.includes("｜依名次") && tops.includes("｜依近5日日均由大到小") && tops.includes("｜依入選次產業合計由大到小") && tops.includes("｜資料檔順序") && !tops.includes("順序＝資料檔順序"));
+  const E = g.sectors.sources[4]; E.list_desc = false;
+  const eo = R.ovTopsHtml(g.sectors, false, "out:sec", "out"); assert.ok(eo.includes("｜依RS-Ratio由小到大") && eo.indexOf("食品", eo.indexOf('data-ovdet="out:sec:E"')) < eo.indexOf("水泥", eo.indexOf('data-ovdet="out:sec:E"')));
+});
+ok("§9 舊資料檔：第一批格式（有 metrics、無 streak／rank_label／m.net）與更早格式（無 metrics）都正常渲染，不出現連續天數與母數", () => {
+  const first = S8();
+  const older = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "overview", "daily", "2026-11-12.json"), "utf8"));
+  const b1 = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "overview_batch1_20261127.json"), "utf8"));   // 第二批之前的 2026-11-27 每日快照原檔
+  assert.ok(b1.sectors.sources.some(s => "metrics" in s) && !JSON.stringify(b1).includes('"streak"') && !JSON.stringify(b1).includes('"rank_label"'), "fixture 應是第一批格式的快照");
+  for (const [name, j] of [["S8", first], ["batch1", b1], ["11-12", older]]) for (const [side, blk] of [["in", j], ["out", j.out]]){
+    if (!blk) continue;
+    for (const [lay, isStock] of [[blk.sectors, false], [blk.stocks, true]]){
+      const h = R.ovTableHtml(lay, isStock) + R.ovTopsHtml(lay, isStock, "x", side) + R.ovSrcHtml(R.ovSources(lay), lay.base_date, lay.streak_from);
+      assert.ok(!/ov-stk|快照自|undefined|NaN|\[object/.test(h), name + " " + side);
+      assert.ok(!/第 \d+／/.test(h), name + "：舊檔沒有 rank_label → 不寫母數");
+      assert.equal(R.ovTableHtml(lay, isStock).split('class="ov-ix"').length - 1, lay.rows.length);
+    }
+  }
+  assert.ok(R.ovTableHtml(b1.sectors, false).includes("第 ") || R.ovTableHtml(b1.stocks, true).includes(" 名</b>"), "第一批格式仍顯示「第 N 名」");
+  assert.ok(!/ov-vn/.test(R.ovTableHtml(older.sectors, false)), "更早格式：只列來源名、不顯示數值");
+  // 第一批格式的各來源清單：沒有 list_desc → 依側別（流出側由小到大）
+  const b = b1.out.sectors.sources.find(s => s.id === "B"), top = S.ovTop(S.ovSources(b1.out.sectors).find(s => s.id === "B"), b1.out.sectors.base_date, 10, "out");
+  if (b.items.length > 1){ const v = top.map(t => b.items.find(x => x.key === t.key).m.a5); assert.deepEqual(v, v.slice().sort((x, y) => x - y)); assert.equal(top.order, "asc"); }
+});
+ok("§9.1-8 via_metric 形狀不合（非物件、缺 k、k 為空、陣列、字串）→ 只列次產業名、不顯示金額與說明句，不報錯；digits／signed 異常走預設", () => {
+  for (const bad of [undefined, null, "x", 5, [], [MT("val", "x", "億", 2, true)], {}, { label: "沒 k" }, { k: "" }, { k: 5 }]){
+    const g = S9(); g.sectors.sources[2].via_metric = bad;
+    const s = S.ovSources(g.sectors)[2]; assert.equal(s.viaMetric, null, JSON.stringify(bad));
+    const e = J(S.ovIx(g.sectors))[0].entries.find(x => x.id === "C");
+    assert.deepEqual(e.via, [{ name: "乳品", text: "", unit: "", sign: 0 }, { name: "飲料", text: "", unit: "", sign: 0 }]); assert.equal(e.viaNote, "");
+    const h = R.ovTableHtml(g.sectors, false);
+    assert.ok(h.includes('<span class="ov-v ov-tag">乳品</span>') && !h.includes("不可相加") && !h.includes("ov-via"), JSON.stringify(bad));
+  }
+  const g = S9(); g.sectors.sources[2].via_metric = { k: "val", label: 7, unit: null, digits: 99, signed: "yes" };
+  assert.deepEqual(J(S.ovSources(g.sectors)[2].viaMetric), { k: "val", label: "", unit: "", tip: "", digits: 2, signed: false });
+  assert.deepEqual(J(S.ovIx(g.sectors))[0].entries.find(x => x.id === "C").via[0], { name: "乳品", label: "", unit: "", tip: "", text: "2.25", sign: 0 });
+  g.sectors.sources[2].via_note = 5; assert.equal(S.ovSources(g.sectors)[2].viaNote, "");
+});
+ok("§9 注入：rank_label／short／metrics.tip／via_note／streak_from／streak 塞入 <img onerror> → 一律逃逸；且拿掉任一處 esc() 這個檢查會紅（突變自證）", () => {
+  const E2 = k => `<img src=${k} onerror="window.__pwn=1">`;
+  const evil = () => { const g = S9();
+    for (const lay of [g.sectors, g.stocks]){
+      lay.streak_from = E2("sf");
+      for (const s of lay.sources){ if (s.rank_label) s.rank_label = E2("rl"); s.short = E2("sh"); if (s.via_note) s.via_note = E2("vn"); for (const m of s.metrics || []) m.tip = E2("tip"); }
+      for (const r of lay.rows) r.streak = E2("st");
+    }
+    g.sectors.sources[2].via_metric.tip = E2("vt"); return g; };
+  const render = RR => { const g = evil(); return [RR.ovTableHtml(g.sectors, false), RR.ovTableHtml(g.stocks, true), RR.ovTopsHtml(g.sectors, false, "x", "in"), RR.ovTopsHtml(g.stocks, true, "x", "out"),
+    RR.ovSrcHtml(RR.ovSources(g.sectors), g.sectors.base_date, g.sectors.streak_from), RR.ovSrcHtml(RR.ovSources(g.stocks), g.stocks.base_date, g.stocks.streak_from),
+    S.ovSkipLines(Object.assign(g.sectors, { sources: g.sectors.sources.map(s => ({ ...s, status: "stale" })) })).map(RR.esc).join("")].join("\n"); };
+  const out = render(R);
+  for (const k of ["rl", "sh", "vn", "tip"]) assert.ok(out.includes(`&lt;img src=${k} onerror=`), k + " 有被帶到畫面（已逃逸）");
+  assert.ok(!out.includes("src=sf") && !out.includes("src=st"), "streak_from 不是日期、streak 不是整數 → 不顯示");
+  assert.ok(!/<img|onerror="window/.test(out));
+  assert.deepEqual([...new Set([...out.matchAll(/<\/?([a-zA-Z0-9]+)/g)].map(m => m[1]))].sort(), ["b", "button", "details", "div", "span", "summary"]);
+  // 突變：逐一拿掉 esc()，同一個檢查必須抓到未逃逸的 <img>
+  for (const [from, to] of [["esc(e.viaNote)", "e.viaNote"], ["esc(e.rankText)", "e.rankText"], ["esc(e.short)", "e.short"], ['title="${esc(v.tip)}"', 'title="${v.tip}"'], ["esc(tips(s))", "tips(s)"], ["esc(s.short)", "s.short"]]){
+    assert.equal(renderSrc.split(from).length - 1, 1, "找不到（或不只一處）" + from);
+    const m = { console }; vm.createContext(m);
+    new vm.Script(helpers + "\n" + pure + "\n" + renderSrc.replace(from, to) + "\nglobalThis.R = { ovTableHtml, ovSrcHtml, ovTopsHtml, ovSources, esc };").runInContext(m);
+    assert.ok(/<img|onerror="window/.test(render(m.R)), "拿掉 " + from + " 後應出現未逃逸的標籤");
+  }
+});
+ok("§9 repo 內實際資料檔：畫面的連續天數／名次短語／資料日短標＝資料檔；C 帶去重後合計；各來源清單依宣告方向排序且不漏項", () => {
+  const real = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "overview", "latest.json"), "utf8"));
+  let nst = 0, nrk = 0, nc = 0, nsorted = 0;
+  for (const [side, blk] of [["in", real], ["out", real.out]]) for (const lay of [blk.sectors, blk.stocks]){
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(lay.streak_from) && lay.streak_from <= real.date);
+    const srcBy = Object.fromEntries(lay.sources.map(s => [s.id, s]));
+    S.ovIx(lay).forEach((r, i) => {
+      const raw = lay.rows[i];
+      assert.ok(Number.isInteger(raw.streak) && raw.streak >= 1); assert.equal(r.streak, raw.streak >= 2 ? raw.streak : 0); if (r.streak) nst++;
+      for (const e of r.entries){
+        const s = srcBy[e.id], it = s.items.find(x => x.key === r.key);
+        if (it.rank !== undefined){ assert.equal(e.rankText, `${s.rank_label}第 ${it.rank}／${s.n}`); assert.ok(it.rank <= s.n); nrk++; } else assert.equal(e.rankText, "");
+        assert.equal(e.dnote, s.date === lay.base_date ? "" : /^\d{4}-\d{2}$/.test(s.date) ? Number(s.date.slice(5)) + " 月" : s.date.slice(5).replace("-", "/"));
+        if (e.id === "d") assert.equal(e.short, "月營收");
+      }
+    });
+    for (const s of lay.sources){
+      assert.equal("rank_label" in s, s.items.some(x => "rank" in x), s.id);
+      if (s.id === "C" && s.status !== "fail" && s.items.length){ assert.deepEqual(s.metrics.map(m => m.k), ["net"]); assert.ok(s.metrics[0].label === "入選次產業合計" && s.via_note.includes("只含入選次產業") && s.metrics[0].tip.includes("不是整個產業的淨額")); nc += s.items.length;
+        for (const it of s.items) if (it.via.length === 1) assert.equal(it.m.net, it.viam[it.via[0]]); }
+    }
+    for (const s of S.ovSources(lay)){
+      const top = S.ovTop(s, lay.base_date, S.OV_TOP_N, side), raw = srcBy[s.id];
+      if (top.order !== "desc" && top.order !== "asc") continue;
+      assert.equal(top.order, raw.list_desc ? "desc" : "asc"); assert.equal(top.length, raw.items.length);
+      const v = top.map(t => raw.items.find(x => x.key === t.key).m[raw.metrics[0].k]);
+      for (let i = 1; i < v.length; i++) if (v[i] !== null) assert.ok(v[i - 1] !== null && (raw.list_desc ? v[i - 1] >= v[i] : v[i - 1] <= v[i]), s.id);
+      nsorted++;
+    }
+  }
+  assert.ok(nrk >= 3 && nc >= 3 && nsorted >= 4, `連續 ${nst}／名次 ${nrk}／C ${nc}／排序 ${nsorted}`);
+});
+ok("§9 讀碼：只動顯示順序（排序只在 ovTop）、交集列順序不排、沒有新增請求／hash／儲存；用語與標示句不變", () => {
+  assert.equal(pure.split(".sort(").length - 1, 1, "ov-pure 內只有 ovTop 一處排序");
+  const top = pure.slice(pure.indexOf("function ovTop("), pure.indexOf("// 收合狀態下仍露出的短句"));
+  assert.ok(top.includes(".slice().sort(") && !/s\.items\.sort\(|\.reverse\(/.test(top), "先複製再排，不改資料檔的 items");
+  const ix = pure.slice(pure.indexOf("function ovIx("), pure.indexOf("// 各來源清單："));
+  assert.ok(!/\.sort\(/.test(ix + pure.slice(pure.indexOf("function ovRows("), pure.indexOf("// 自動彙總場次檔"))));
+  assert.ok(!/fetch\(|ovLoad|localStorage|sessionStorage|location\.hash/.test(pure + renderSrc));
+  assert.ok(!/放空|做空|賣出建議/.test(sec) && sec.includes("有名次者依名次，其餘依數值"));
+  const css = html.slice(html.indexOf("/* 市場總覽 tab"), html.indexOf("/* 月營收 tab"));
+  assert.ok(/\.ov-stk\{[^}]*color:var\(--muted\)/.test(css) && !/\.ov-stk\{[^}]*(red|green|--up|--down)/.test(css), "連續天數中性色");
 });
 console.log(`\n${n} passed`);

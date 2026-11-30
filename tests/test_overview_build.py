@@ -460,21 +460,25 @@ def dumps(o):
 
 
 S8_SRC, S8_ITEM, S8_ROW = ("metrics", "via_metric", "via_note"), ("m", "rank", "tag", "viam", "px"), ("px",)
+S9_SRC, S9_ROW, S9_LAYER = ("rank_label", "short", "list_desc", "net_skipped"), ("streak",), ("streak_from",)   # §9（2026-11-30）新增；m.net／tip 在 §8 已去掉的 m／metrics 之內
 
 
 def strip_s8(o):
-    """去掉 §8（2026-11-28）新增的欄位：來源 metrics／via_metric／via_note、項目 m／rank／tag／viam／px、交集列 px。其餘鍵與順序原樣保留。"""
+    """去掉 §8（2026-11-28）與 §9（2026-11-30）新增的欄位：來源 metrics／via_metric／via_note／rank_label／short／list_desc／net_skipped、
+    項目 m／rank／tag／viam／px、交集列 px／streak、層級 streak_from。其餘鍵與順序原樣保留。"""
     o = copy.deepcopy(o)
     for blk in [o] + ([o["out"]] if isinstance(o.get("out"), dict) else []):
         for layer in ("sectors", "stocks"):
+            for k in S9_LAYER:
+                blk[layer].pop(k, None)
             for sc in blk[layer]["sources"]:
-                for k in S8_SRC:
+                for k in S8_SRC + S9_SRC:
                     sc.pop(k, None)
                 for it in sc["items"]:
                     for k in S8_ITEM:
                         it.pop(k, None)
             for r in blk[layer]["rows"]:
-                for k in S8_ROW:
+                for k in S8_ROW + S9_ROW:
                     r.pop(k, None)
     return o
 
@@ -707,7 +711,8 @@ def test_s8_metrics_meta_shape():
                     continue
                 assert [m["k"] for m in s["metrics"]] == want[(layer, s["id"])], s["id"]
                 for m in s["metrics"]:
-                    assert set(m) == {"k", "label", "unit", "digits", "signed"} and isinstance(m["label"], str) and m["label"]
+                    assert set(m) - {"tip"} == {"k", "label", "unit", "digits", "signed"} and isinstance(m["label"], str) and m["label"]
+                    assert "tip" not in m or (isinstance(m["tip"], str) and m["tip"])
                     assert isinstance(m["unit"], str) and isinstance(m["digits"], int) and isinstance(m["signed"], bool)
                 for it in s["items"]:        # 每個項目的 m 的鍵＝該來源 metrics 的鍵；值為有限數或 None
                     assert list(it.get("m", {})) == [m["k"] for m in s["metrics"]], (s["id"], it)
@@ -905,3 +910,280 @@ def test_s8_C_never_sums_sub_industry_amounts():
     assert 6.41 in seen and 9.2 in seen and -1.76 in seen and not (forbidden & set(seen))
     # 成員與交集判定不受影響：甲仍由 C 命中
     assert "C" in next(r for r in o["sectors"]["rows"] if r["key"] == "甲")["hits"]
+
+
+# ====================== §9：連續上榜天數、C 去重後合計、名次方向詞、短名、口徑提示、清單方向（2026-11-30） ======================
+
+def s9_snap(date, sec=(), stk=(), osec=(), ostk=(), with_out=True, schema=1):
+    rows = lambda ks: [{"key": k, "count": 2, "hits": ["A", "C"]} for k in ks]  # noqa: E731
+    o = {"schema": schema, "date": date, "sectors": {"sources": [], "rows": rows(sec)}, "stocks": {"sources": [], "rows": rows(stk)}}
+    if with_out:
+        o["out"] = {"sectors": {"sources": [], "rows": rows(osec)}, "stocks": {"sources": [], "rows": rows(ostk)}}
+    return o
+
+
+def s9_build(snaps, dates=None, inp=None):
+    """base 日 2026-11-12（週四）；已知交易日預設＝11/02–11/12 的平日。snaps＝{date: 快照}"""
+    i = inp or s8_inp()
+    if dates is None:
+        dates = ["2026-11-%02d" % d for d in (2, 3, 4, 5, 6, 9, 10, 11, 12)]
+    i["sr"]["windows"]["r20"]["dates"] = dates
+    i["snap"] = snaps.get
+    return bo.build(i, "G")
+
+
+def streaks(o):
+    return {(side, layer): {r["key"]: r["streak"] for r in blk[layer]["rows"]}
+            for side, blk in (("in", o), ("out", o["out"])) for layer in ("sectors", "stocks")}
+
+
+def test_s9_streak_counts_back_through_consecutive_snapshots():
+    o0 = s9_build({})
+    st0 = streaks(o0)
+    assert all(v == 1 for d in st0.values() for v in d.values()) and all(len(d) >= 1 for d in st0.values())   # 四張表都有列
+    for blk in (o0, o0["out"]):
+        assert blk["sectors"]["streak_from"] == blk["stocks"]["streak_from"] == "2026-11-12"
+    ksec, kstk = list(st0[("in", "sectors")]), list(st0[("in", "stocks")])
+    kosec, kostk = list(st0[("out", "sectors")]), list(st0[("out", "stocks")])
+    snaps = {"2026-11-11": s9_snap("2026-11-11", ksec, kstk, kosec, kostk),
+             "2026-11-10": s9_snap("2026-11-10", ksec[:1], kstk, [], kostk[:1]),
+             "2026-11-09": s9_snap("2026-11-09", ksec, [], kosec, kostk),
+             "2026-11-06": s9_snap("2026-11-06", ksec, kstk, kosec, kostk)}     # 週五；11/07、11/08 是週末，不算缺口
+    o = s9_build(snaps)
+    st = streaks(o)
+    assert st[("in", "sectors")] == {k: (5 if k == ksec[0] else 2) for k in ksec}     # 該鍵自己斷了就停，之後再出現不接續
+    assert st[("in", "stocks")] == {k: 3 for k in kstk}
+    assert st[("out", "sectors")] == {k: 2 for k in kosec}
+    assert st[("out", "stocks")] == {k: (5 if k == kostk[0] else 2) for k in kostk}
+    for blk in (o, o["out"]):
+        assert blk["sectors"]["streak_from"] == blk["stocks"]["streak_from"] == "2026-11-06"
+    assert dumps(strip_s8(o)) == dumps(strip_s8(o0))            # 只增欄位：其餘輸出不因快照而變
+    json.dumps(o, allow_nan=False)
+    assert all(isinstance(v, int) and not isinstance(v, bool) and v >= 1 for d in st.values() for v in d.values())
+
+
+def test_s9_streak_stops_at_missing_trading_day():
+    k = list(streaks(s9_build({}))[("in", "sectors")])
+    full = lambda d: s9_snap(d, k, [], [], [])  # noqa: E731
+    # 缺 11/10（交易日）的快照：11/11 之後即停，更早的 11/09 不得接上
+    o = s9_build({"2026-11-11": full("2026-11-11"), "2026-11-09": full("2026-11-09")})
+    assert set(streaks(o)[("in", "sectors")].values()) == {2} and o["sectors"]["streak_from"] == "2026-11-11"
+    # 前一交易日就沒有快照 → 1
+    o = s9_build({"2026-11-10": full("2026-11-10")})
+    assert set(streaks(o)[("in", "sectors")].values()) == {1} and o["sectors"]["streak_from"] == "2026-11-12"
+    # 國定假日（已知交易日清單沒有 11/11）不算缺口：11/10 直接接上
+    o = s9_build({"2026-11-10": full("2026-11-10")}, dates=["2026-11-%02d" % d for d in (9, 10, 12)])
+    assert set(streaks(o)[("in", "sectors")].values()) == {2} and o["sectors"]["streak_from"] == "2026-11-10"
+    # 壞快照（schema 不符、檔內日期不符、不是物件）＝缺口
+    for bad in (s9_snap("2026-11-11", k, schema=2), s9_snap("2026-11-10", k), "x", {"schema": 1, "date": "2026-11-11"}):
+        o = s9_build({"2026-11-11": bad})
+        assert set(streaks(o)[("in", "sectors")].values()) == {1}, bad
+    # 已知交易日清單讀不到 → 只排週末；結果仍可算
+    assert bo.prev_trading_day("2026-11-09", set()) == "2026-11-06" and bo.prev_trading_day("2026-11-12", {"2026-11-12", "2026-11-10"}) == "2026-11-10"
+    assert bo.prev_trading_day("2026-11-10", {"2026-11-12", "2026-11-10"}) == "2026-11-09"        # 清單涵蓋區間之外退回平日
+
+
+def test_s9_streak_out_side_starts_from_first_snapshot_with_out():
+    st0 = streaks(s9_build({}))
+    ksec, kosec = list(st0[("in", "sectors")]), list(st0[("out", "sectors")])
+    snaps = {"2026-11-11": s9_snap("2026-11-11", ksec, [], kosec, []),
+             "2026-11-10": s9_snap("2026-11-10", ksec, [], with_out=False),      # 舊檔：沒有 out
+             "2026-11-09": s9_snap("2026-11-09", ksec, [], kosec, [])}
+    o = s9_build(snaps)
+    assert set(streaks(o)[("in", "sectors")].values()) == {4} and o["sectors"]["streak_from"] == "2026-11-09"
+    assert set(streaks(o)[("out", "sectors")].values()) == {2} and o["out"]["sectors"]["streak_from"] == "2026-11-11"
+    assert o["out"]["stocks"]["streak_from"] == "2026-11-11"
+
+
+def test_s9_streak_same_day_rebuild_is_idempotent(tmp_path):
+    """同一基準日重建：本日那份快照不讀，streak 不會多算；過去日期的快照檔一個位元組都不動。"""
+    root = make_tree(tmp_path, s8_inp())
+    args = ["--root", str(root), "--src-root", str(tmp_path)]
+    dd = root / "data/overview/daily"
+    dd.mkdir(parents=True)
+    k = list(streaks(bo.build(s8_inp(), "G"))[("in", "sectors")])
+    prev = dd / "2026-11-11.json"
+    prev.write_text(json.dumps(s9_snap("2026-11-11", k, [], [], []), ensure_ascii=False), encoding="utf-8")
+    prev_raw = prev.read_bytes()
+    assert bo.main(args) == 0
+    lp, dp = root / "data/overview/latest.json", dd / "2026-11-12.json"
+    a, raw_l, raw_d = load(lp), lp.read_bytes(), dp.read_bytes()
+    assert a == load(dp) and {r["streak"] for r in a["sectors"]["rows"]} == {2} and a["sectors"]["streak_from"] == "2026-11-11"
+    assert all(r["streak"] == 1 for r in a["stocks"]["rows"]) and a["stocks"]["rows"]            # 每日快照檔本身也帶 streak
+    for _ in range(3):
+        assert bo.main(args) == 0
+    assert lp.read_bytes() == raw_l and dp.read_bytes() == raw_d and prev.read_bytes() == prev_raw
+    assert sorted(p.name for p in dd.iterdir()) == ["2026-11-11.json", "2026-11-12.json"]
+    # 本日快照就算被改成含別的鍵，也不影響本日的 streak（不讀自己）
+    dp.write_text(json.dumps(s9_snap("2026-11-12", ["不存在"], ["9999"]), ensure_ascii=False), encoding="utf-8")
+    assert bo.main(args) == 0 and load(dp) == a and prev.read_bytes() == prev_raw
+
+
+def s9_c_inp():
+    """C 去重：ETF「E1」「E2」資料日＝primary，「E9」落後一日（不計）。個股 1＝甲的兩個入選次產業（甲子、甲丑），2＝甲寅，
+    3＝己的兩個入選次產業；4＝甲的未入選次產業（甲卯，不在前 10 名內——以金額為負代表）。"""
+    i = s8_inp()
+    i["classify"] = {"map": {"1": {"p": [["甲", "甲子"], ["甲", "甲丑"]]}, "2": {"p": [["甲", "甲寅"]]},
+                             "3": {"p": [["己", "己子"], ["己", "己丑"]]}, "4": {"p": [["甲", "甲卯"]]}, "5": {"p": [["甲", "甲寅"]]}}}
+    i["diff"]["subs"] = [{"name": "甲子", "val": 641000000}, {"name": "甲丑", "val": 641000000}, {"name": "甲寅", "val": 279000000},
+                         {"name": "甲卯", "val": -500000000}, {"name": "己子", "val": -176000000}, {"name": "己丑", "val": -176000000}]
+    i["diff"]["etfs"] = {
+        "E1": {"d1": "2026/11/12", "buy": [{"c": "1", "val": 341000000}, {"c": "2", "val": 300000000}, {"c": "9", "val": 7}],
+               "sell": [{"c": "3", "val": -176000000}, {"c": "4", "val": -500000000}]},
+        "E2": {"d1": "2026/11/12", "buy": [{"c": "1", "val": 300000000}, {"c": "5", "val": None}], "sell": [{"c": "2", "val": -21000000}]},
+        "E9": {"d1": "2026/11/11", "buy": [{"c": "1", "val": 999000000000}], "sell": [{"c": "3", "val": -999000000000}]}}
+    return i
+
+
+def test_s9_C_dedup_net_counts_each_etf_stock_once_per_industry():
+    o = bo.build(s9_c_inp(), "G")
+    c, co = items(o, "sectors", "C"), items(o["out"], "sectors", "C")
+    # 甲：(E1,1) 3.41＋(E2,1) 3.00＋(E1,2) 3.00＋(E2,2) −0.21＝9.20；不去重（個股 1 在兩個次產業各算一次）會是 15.61
+    assert c["甲"]["m"] == {"net": 9.2} and c["甲"]["viam"] == {"甲子": 6.41, "甲丑": 6.41, "甲寅": 2.79}
+    assert co["己"]["m"] == {"net": -1.76} and co["己"]["viam"] == {"己丑": -1.76, "己子": -1.76}      # 不去重會是 −3.52
+    assert co["甲"]["m"] == {"net": -5.0} and co["甲"]["via"] == ["甲卯"]                                # 範圍＝該側入選次產業，不是整個產業
+    for blk, n_skip in ((o, 1), (o["out"], 0)):
+        s = src(blk, "sectors", "C")
+        assert s["metrics"] == [{"k": "net", "label": "入選次產業合計", "unit": "億", "digits": 2, "signed": True, "tip": "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額"}]
+        assert all("rank" not in it for it in s["items"]) and "rank_label" not in s          # 仍不帶名次
+        assert s["via_note"] == bo.VIA_NOTE_C_NET and "已去重，只含入選次產業" in s["via_note"] and s.get("net_skipped") == (n_skip or None)
+    # 突變守門：不去重／正負號反／單位差千倍／把落後 ETF 也算進來，值都不同
+    for bad in (15.61, -9.2, 9200.0, 0.0092, 9999.2):
+        assert c["甲"]["m"]["net"] != bad
+    # 只增欄位：成員、順序與 viam 和沒有 etfs 時完全相同
+    j = s9_c_inp()
+    del j["diff"]["etfs"]
+    p = bo.build(j, "G")
+    assert dumps(strip_s8(p)) == dumps(strip_s8(o))
+    for blk in (p, p["out"]):
+        s = src(blk, "sectors", "C")
+        assert s["metrics"] == [] and s["via_note"] == bo.VIA_NOTE_C and all("m" not in it for it in s["items"]) and "list_desc" not in s
+    assert [{k: v for k, v in it.items() if k != "m"} for it in src(o, "sectors", "C")["items"]] == src(p, "sectors", "C")["items"]
+
+
+def test_s9_C_dedup_degrades_without_inventing_numbers():
+    for mut in (lambda i: i["diff"].update(etfs=[]), lambda i: i["diff"].update(etfs={}), lambda i: i["classify"].update(map={"1": {"p": "x"}})):
+        i = s9_c_inp()
+        mut(i)
+        o = bo.build(i, "G")
+        assert all("m" not in it for blk in (o, o["out"]) for it in src(blk, "sectors", "C")["items"])
+    # 範圍內一筆有限數都沒有 → None（不是 0）；非有限數不進合計
+    i = s9_c_inp()
+    i["diff"]["etfs"] = {"E1": {"d1": "2026/11/12", "buy": [{"c": "1", "val": float("nan")}, {"c": "2", "val": "x"}], "sell": "x"}, "E2": "x"}
+    o = bo.build(i, "G")
+    assert items(o, "sectors", "C")["甲"]["m"] == {"net": None} and src(o, "sectors", "C")["net_skipped"] == 2
+    json.dumps(o, allow_nan=False)
+    assert bo.c_dedup_net({"primary_date": "x", "etfs": {"E": {}}}, {"1": {("甲", "甲子")}}, []) == (None, 0)
+
+
+def test_s9_rank_label_short_tips_and_list_direction():
+    o = bo.build(s8_inp(), "G")
+    get = lambda blk, layer, k: {s["id"]: s.get(k) for s in blk[layer]["sources"] if s.get(k) is not None}  # noqa: E731
+    assert get(o, "sectors", "rank_label") == {"A": "淨買"} and get(o["out"], "sectors", "rank_label") == {"A": "淨賣"}
+    assert get(o, "stocks", "rank_label") == {"a": "同步買超", "e": "大戶增加"}
+    assert get(o["out"], "stocks", "rank_label") == {"a": "同步賣超", "e": "大戶減少"}
+    for blk in (o, o["out"]):                 # 有 rank_label 的來源＝項目帶 rank 的來源；母數＝n＝清單長度
+        for layer in ("sectors", "stocks"):
+            for s in blk[layer]["sources"]:
+                assert ("rank_label" in s) == any("rank" in it for it in s["items"]) or not s["items"], s["id"]
+                assert s["n"] == len(s["items"])
+    assert get(o, "stocks", "short") == {"d": "月營收"} == get(o["out"], "stocks", "short") and get(o, "sectors", "short") == {"C": "主動 ETF 次產業"} == get(o["out"], "sectors", "short")
+    # 沒有名次且有數值的來源才帶 list_desc；流入側由大到小、流出側由小到大，b（第一項是檔數）兩側都由多到少
+    assert get(o, "sectors", "list_desc") == {"B": True} and get(o["out"], "sectors", "list_desc") == {"B": False}
+    assert get(o, "stocks", "list_desc") == {"b": True, "c": True, "d": True} and get(o["out"], "stocks", "list_desc") == {"b": True, "d": False}
+    tips = {(s["id"], m["k"]): m["tip"] for layer in ("sectors", "stocks") for s in o[layer]["sources"] for m in s.get("metrics", []) if "tip" in m}
+    assert tips == {("a", "str"): "＝外資與投信金額較小者", ("b", "val"): "含反向操作的 ETF，不是只加同向的"}
+    assert [m["label"] for m in src(o, "stocks", "b")["metrics"]] == ["同向ETF", "全部 ETF 主動淨額"]
+    e = bo.src_E(load(FIX / "overview_series_tail.json"), "out")
+    assert [m.get("tip") for m in e["metrics"]] == ["100 為分界"] * 2 and e["list_desc"] is False and bo.src_E(load(FIX / "overview_series_tail.json"))["list_desc"] is True
+
+
+def _indep_c_net(diff, classify, items_):
+    """不呼叫實作的獨立重算：逐筆 (ETF, 個股) 以 set 去重。回 {產業: 億（未四捨五入）}"""
+    prim = diff["primary_date"]
+    out = {}
+    for it in items_:
+        seen, tot = set(), 0
+        for code, e in diff["etfs"].items():
+            if e["d1"] != prim:
+                continue
+            for r in e["buy"] + e["sell"]:
+                ps = classify["map"].get(r["c"], {}).get("p", [])
+                if any(p[0] == it["key"] and p[1] in it["via"] for p in ps) and isinstance(r["val"], (int, float)):
+                    assert (code, r["c"]) not in seen           # 實檔同一 ETF 的同一個股只有一列
+                    seen.add((code, r["c"]))
+                    tot += r["val"]
+        out[it["key"]] = tot / 1e8 if seen else None
+    return out
+
+
+@pytest.mark.skipif(not (SIB / "taiwan-flow-live-v2/data/aetf/diff.json").exists(), reason="無姊妹 repo 本機 checkout")
+def test_s9_C_dedup_real_sibling_fields_and_single_sub_identity():
+    """實檔欄位仍在（etfs[].d1／buy／sell 的 c、val；classify map[].p），且「只有一個入選次產業的產業，去重後合計＝該次產業金額」。"""
+    d = load(SIB / "taiwan-flow-live-v2/data/aetf/diff.json")
+    cl = load(SIB / "taiwan-flow-live-v2/data/classify.json")
+    assert isinstance(d["etfs"], dict) and d["etfs"]
+    assert all(isinstance(e["buy"], list) and isinstance(e["sell"], list) and bo.norm_date(e["d1"]) for e in d["etfs"].values())
+    assert any(bo.fin(r["val"]) and isinstance(r["c"], str) for e in d["etfs"].values() for r in e["buy"] + e["sell"])
+    parents, pairs = bo.sub_parents(cl), bo.code_pairs(cl)
+    n = 0
+    for side in ("in", "out"):
+        s = bo.src_C(d, parents, side, pairs)
+        want = _indep_c_net(d, cl, s["items"])
+        for it in s["items"]:
+            assert it["m"]["net"] == bo.rnd(want[it["key"]], 2), (side, it["key"])
+            if len(it["via"]) == 1:
+                assert it["m"]["net"] == it["viam"][it["via"][0]], (side, it)
+                n += 1
+            assert it["m"]["net"] is None or (it["m"]["net"] > 0) == (side == "in") or len(it["via"]) > 1
+    assert n >= 1
+    if bo.norm_date(d["primary_date"]) == "2026-11-27":      # §8.1 記載的去重值（2026-11-27 實檔）
+        ci = {it["key"]: it["m"]["net"] for it in bo.src_C(d, parents, "in", pairs)["items"]}
+        co = {it["key"]: it["m"]["net"] for it in bo.src_C(d, parents, "out", pairs)["items"]}
+        assert ci["半導體"] == 9.2 and co["LED照明產業"] == -1.76 and co["被動元件"] == -2.8
+
+
+def test_s9_committed_snapshot_streak_recomputable_from_daily_files():
+    """repo 內 latest.json 的 streak／streak_from 可由 daily/*.json 獨立重算（不呼叫實作）。
+    下界＝相鄰快照日以平日為準往回數；上界＝只看存在的快照檔、不管中間缺不缺日。期間沒有國定假日也沒有缺檔時兩者相等＝逐列相符。"""
+    import datetime as dt
+    o = load(ROOT / "data/overview/latest.json")
+    dd = ROOT / "data/overview/daily"
+    files = sorted((p.stem for p in dd.glob("*.json") if p.stem < o["date"]), reverse=True)
+
+    def prev(s):
+        d = dt.date.fromisoformat(s) - dt.timedelta(days=1)
+        while d.weekday() >= 5:
+            d -= dt.timedelta(days=1)
+        return d.isoformat()
+
+    def count(key, side, layer, seq):
+        n, first = 1, o["date"]
+        for d in seq:
+            if d is None or not (dd / f"{d}.json").exists():
+                break
+            s = load(dd / f"{d}.json")
+            blk = s if side == "in" else s.get("out")
+            if not blk:
+                break
+            first = d
+            if key not in {x["key"] for x in blk[layer]["rows"]}:
+                break
+            n += 1
+        return n, first
+
+    wk, cur = [], o["date"]
+    for _ in files:
+        cur = prev(cur)
+        wk.append(cur)
+    total = 0
+    for side in ("in", "out"):
+        for layer in ("sectors", "stocks"):
+            lay = (o if side == "in" else o["out"])[layer]
+            assert bo.DATE_RE.match(lay["streak_from"]) and lay["streak_from"] <= o["date"]
+            for r in lay["rows"]:
+                lo, _ = count(r["key"], side, layer, wk)
+                hi, _ = count(r["key"], side, layer, files)
+                assert isinstance(r["streak"], int) and lo <= r["streak"] <= hi, (side, layer, r["key"], lo, hi)
+                total += 1
+    assert total >= 1

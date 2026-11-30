@@ -451,6 +451,8 @@
   .ov-px{color:var(--muted);font-size:.8rem}
   .ov-px b{color:var(--txt)}
   .ov-ixh .ov-cnt{margin-left:auto;font-size:.76rem;white-space:nowrap}
+  .ov-stk{color:var(--muted);font-weight:400;margin-right:8px}
+  .ov-dn{white-space:nowrap}
   .ov-e{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 10px;margin-top:3px;color:var(--muted)}
   .ov-eid{color:var(--txt)}
   .ov-vn{white-space:nowrap;font-weight:600;color:var(--txt)}
@@ -2125,7 +2127,9 @@ function ovSources(layer){
   for (const s of (layer && Array.isArray(layer.sources)) ? layer.sources : []){
     if (!s || typeof s !== "object" || typeof s.id !== "string") continue;
     const status = Object.prototype.hasOwnProperty.call(OV_STATUS, s.status) ? s.status : "fail";
+    const rl = typeof s.rank_label === "string" ? s.rank_label.trim() : "", sh = typeof s.short === "string" ? s.short.trim() : "";
     out.push({ id: s.id, name: typeof s.name === "string" ? s.name : "", status, text: OV_STATUS[status],
+      short: sh || ovShort(s.name), rankLabel: rl, dnote: ovDShort(s.date, layer.base_date), listDesc: typeof s.list_desc === "boolean" ? s.list_desc : null, netSkipped: (Number.isInteger(s.net_skipped) && s.net_skipped > 0) ? s.net_skipped : 0,
       date: typeof s.date === "string" ? s.date : "", n: ovNum(s.n), counted: s.counted === true && status === "valid",
       note: typeof s.note === "string" ? s.note : "",
       group: typeof s.group === "string" ? s.group : s.id, groupName: typeof s.group_name === "string" ? s.group_name : "",
@@ -2147,7 +2151,7 @@ function ovMetrics(s){
   const out = [];
   for (const m of (s && Array.isArray(s.metrics)) ? s.metrics : []){
     if (!m || typeof m !== "object" || typeof m.k !== "string" || !m.k) continue;
-    out.push({ k: m.k, label: typeof m.label === "string" ? m.label : "", unit: typeof m.unit === "string" ? m.unit : "",
+    out.push({ k: m.k, label: typeof m.label === "string" ? m.label : "", unit: typeof m.unit === "string" ? m.unit : "", tip: typeof m.tip === "string" ? m.tip : "",
       digits: (Number.isInteger(m.digits) && m.digits >= 0 && m.digits <= 4) ? m.digits : 2, signed: m.signed === true });
   }
   return out;
@@ -2155,9 +2159,9 @@ function ovMetrics(s){
 // 單一數值 → { label, unit, text, sign }；v 不是有限數 → text「—」、sign 0。signed 才帶正負號與方向（供 sgn() 著色）
 function ovVal(mt, v){
   const x = ovNum(v);
-  if (x === null) return { label: mt.label, unit: mt.unit, text: "—", sign: 0 };
+  if (x === null) return { label: mt.label, unit: mt.unit, tip: mt.tip || "", text: "—", sign: 0 };
   const r = Number(x.toFixed(mt.digits)) || 0;
-  return { label: mt.label, unit: mt.unit, text: mt.signed ? ovSigned(x, mt.digits) : ovFmt(x, mt.digits), sign: mt.signed ? Math.sign(r) : 0 };
+  return { label: mt.label, unit: mt.unit, tip: mt.tip || "", text: mt.signed ? ovSigned(x, mt.digits) : ovFmt(x, mt.digits), sign: mt.signed ? Math.sign(r) : 0 };
 }
 function ovVals(metrics, it){
   const m = (it && it.m && typeof it.m === "object" && !Array.isArray(it.m)) ? it.m : null;
@@ -2166,6 +2170,17 @@ function ovVals(metrics, it){
 }
 // 個股收盤與漲跌：close 不是有限數 → null（不顯示）；note＝價格資料日與該表基準日不同時的日期（MM/DD），相同或無從比對回 ""
 function ovMd(d){ return ovDate(d) ? d.slice(5).replace("-", "/") : (typeof d === "string" && /^\d{4}-\d{2}$/.test(d) ? d : ""); }
+// §9.1-4：來源資料日與該層基準日不同時的短標——月頻「YYYY-MM」→「M 月」；日期 → MM/DD；相同、無從比對或形狀不合 → ""
+function ovDShort(date, base){
+  if (typeof date === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(date)) return Number(date.slice(5)) + " 月";
+  return (ovDate(date) && ovDate(base) && date !== base) ? ovMd(date) : "";
+}
+// §9.1-3：名次短語——來源帶 rank_label（方向詞）時「淨買第 2／10」（母數＝來源清單長度 n；n 不合或小於名次就不寫母數）；舊檔沒有 → 「第 N 名」
+function ovRankText(s, rank){
+  if (rank === null) return "";
+  if (!s.rankLabel) return `第 ${ovFmt(rank, 0)} 名`;
+  return s.rankLabel + "第 " + ovFmt(rank, 0) + ((Number.isInteger(s.n) && s.n >= rank) ? "／" + ovFmt(s.n, 0) : "");   // 回原始字串，渲染端 esc()
+}
 function ovPx(px, base){
   if (!px || typeof px !== "object") return null;
   const c = ovNum(px.close), g = ovNum(px.chg_pct), d = ovDate(px.date);
@@ -2183,9 +2198,11 @@ function ovEntry(s, it){
     const v = (vm && m0 && Object.prototype.hasOwnProperty.call(vm, nm)) ? ovNum(vm[nm]) : null;
     return v === null ? { name: nm, text: "", unit: "", sign: 0 } : { name: nm, ...ovVal(m0, v) };
   });
-  return { id: s.id, short: ovShort(s.name), group: s.group, groupName: s.groupName, counted: s.counted,
-    rank: (Number.isInteger(it.rank) && it.rank > 0) ? it.rank : null, tag: typeof it.tag === "string" ? it.tag : "",
-    vals: ovVals(s.metrics, it), via, viaNote: via.some(v => v.text) ? s.viaNote : "" };
+  const rank = (Number.isInteger(it.rank) && it.rank > 0) ? it.rank : null;
+  return { id: s.id, short: s.short, dnote: s.dnote || "", group: s.group, groupName: s.groupName, counted: s.counted,
+    rank, rankText: ovRankText(s, rank), tag: typeof it.tag === "string" ? it.tag : "",
+    // 只有一個入選次產業（viam 只有一個鍵）：合計與下一行的次產業金額是同一個數字，不重複顯示（m.net 仍在資料檔、清單排序照用）
+    vals: (vm && Object.keys(vm).length === 1 && via.filter(v => v.text).length === 1) ? [] : ovVals(s.metrics, it), via, viaNote: via.filter(v => v.text).length > (s.metrics.length ? 1 : 0) ? s.viaNote : "" };   // 有合計且只有一個次產業金額：沒有可相加的東西，不附說明句
 }
 // 交集表：每一列＝{ key, name, count, px, entries }；entries＝該列 hits 中每個**計入**來源的條目（順序＝hits 順序），
 // shared＝該列在同一計票群組內命中 2 個以上來源（畫面歸在一起並標「同組算 1 票」）。列的順序＝資料檔順序。
@@ -2206,19 +2223,34 @@ function ovIx(layer){
       entries.push(e);
     }
     for (const e of entries) e.shared = gn[e.group] > 1;
-    return { key: r.key, name: r.name, count: r.count, px: r.px, entries };
+    return { key: r.key, name: r.name, count: r.count, streak: r.streak, px: r.px, entries };
   });
 }
-// 各來源清單：有名次（任一項目帶正整數 rank）的來源列前 n 項；沒有名次的來源（資料檔順序是依名稱，截斷會依筆劃丟項目）全列。
-// 順序＝資料檔順序，不另排序。每項＝{ key, name, px, entry }
-function ovTop(s, base, n){
-  const ranked = s.items.some(it => Number.isInteger(it.rank) && it.rank > 0);
-  return (ranked ? s.items.slice(0, n) : s.items).map(it => ({ key: it.key, name: typeof it.name === "string" ? it.name : "", px: ovPx(it.px, base), entry: ovEntry(s, it) }));
+// 各來源清單：有名次（任一項目帶正整數 rank）的來源依資料檔順序（＝名次）列前 n 項；沒有名次的來源全列，
+// 並依該來源 metrics 的第一項排序顯示（§9.1-7，使用者 2026-11-30 裁定；**只動顯示順序，不計分**）：方向取來源的 list_desc
+// （true＝由大到小），舊檔沒有就流入側由大到小、流出側由小到大；值不是有限數排最後、同值依鍵；沒有數值欄或全無有限數（D、舊檔）→ 資料檔順序。
+// 每項＝{ key, name, px, entry }；回傳陣列另帶 order（"rank"｜"desc"｜"asc"｜"file"）與 by（排序欄的 label）
+function ovTop(s, base, n, side){
+  const ranked = s.items.some(it => Number.isInteger(it.rank) && it.rank > 0), mt = s.metrics[0];
+  const val = it => (mt && it.m && typeof it.m === "object" && !Array.isArray(it.m)) ? ovNum(it.m[mt.k]) : null;
+  let items = ranked ? s.items.slice(0, n) : s.items, order = ranked ? "rank" : "file";
+  if (!ranked && items.some(it => val(it) !== null)){
+    const desc = s.listDesc === null || s.listDesc === undefined ? side !== "out" : s.listDesc;
+    order = desc ? "desc" : "asc";
+    items = items.slice().sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x === null || y === null) return x === y ? (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) : (x === null ? 1 : -1);
+      return x !== y ? (desc ? y - x : x - y) : (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    });
+  }
+  const out = items.map(it => ({ key: it.key, name: typeof it.name === "string" ? it.name : "", px: ovPx(it.px, base), entry: ovEntry(s, it) }));
+  out.order = order; out.by = (order === "desc" || order === "asc") ? mt.label : "";
+  return out;
 }
 // 收合狀態下仍露出的短句：過期／讀取失敗／另列而未計入的來源（不納入者是定案、不是當日狀況，只在展開後說明）
 function ovSkipLines(layer){
   return ovSources(layer).filter(s => s.status === "stale" || s.status === "fail" || s.status === "listed").map(s =>
-    `${s.id} ${ovShort(s.name)}：` + (s.status === "fail" ? "讀取失敗" : `資料日 ${ovMd(s.date) || "—"}`) + "，未計入");
+    s.id + " " + s.short + "：" + (s.status === "fail" ? "讀取失敗" : `資料日 ${ovMd(s.date) || "—"}`) + "，未計入");
 }
 // 交集列：只收 key 為字串、count 為數字、hits 為字串陣列的列；順序＝資料檔順序（後端已排：count 遞減、同數依 key 遞增）
 function ovRows(layer){
@@ -2230,6 +2262,7 @@ function ovRows(layer){
       for (const k of Object.keys(r.via))
         if (Array.isArray(r.via[k])) via.push(k + "：" + r.via[k].filter(x => typeof x === "string").join("、"));
     out.push({ key: r.key, name: typeof r.name === "string" ? r.name : "", count: r.count,
+      streak: (Number.isSafeInteger(r.streak) && r.streak >= 2 && r.streak <= 9999) ? r.streak : 0,   // §9.1-1：連續上榜天數（每日快照計）；不是 2–9999 的整數（1、缺、形狀不合、過大）→ 0＝不顯示
       hits: r.hits.filter(x => typeof x === "string"), via: via.join("；"), px: ovPx(r.px, layer.base_date) });
   }
   return out;
@@ -2447,18 +2480,18 @@ function ovBriefHtml(){
     `<li><b>${esc(x.market)}</b>：${esc(x.fact)}` + (x.view ? `<div class="ov-sub">${esc(x.view)}</div>` : "") + `</li>`).join("") + `</ul>`;
   return h + `<div class="ov-note">AI 研判：取自 taiwan-stock-news 每日晨報卡（當日 07:30 前後產製，講的是開盤前的狀態）。</div>`;
 }
-// ---- 交集表渲染（規格 §8）：每列一個區塊，不經 tbl()、不需橫捲；數值依資料檔 metrics 通用渲染 ----
+// ---- 交集表渲染（規格 §8、§9）：每列一個區塊，不經 tbl()、不需橫捲；數值依資料檔 metrics 通用渲染 ----
 const OV_OPEN = Object.create(null);   // <details> 的開合狀態（只存記憶體；重繪後維持，不進網址、不存瀏覽器儲存、不發請求）
 const ovDet = (id, summary, body, cls) => `<details class="ov-det${cls ? " " + cls : ""}" data-ovdet="${esc(id)}"${OV_OPEN[id] ? " open" : ""}><summary>${summary}</summary>${body}</details>`;
 const ovUnit = v => (v.unit && v.text !== "—") ? (v.unit.charAt(0) === "%" ? "" : " ") + esc(v.unit) : "";   // 「%」緊貼數字，其餘單位前留一格
 const ovNumHtml = v => `<b class="ov-vn">${v.sign ? sgn(v.sign, esc(v.text)) : esc(v.text)}${ovUnit(v)}</b>`;
-const ovValHtml = v => `<span class="ov-v">${v.label ? `<span class="ov-vl">${esc(v.label)}</span> ` : ""}${ovNumHtml(v)}</span>`;
+const ovValHtml = v => `<span class="ov-v">${v.label ? `<span class="ov-vl"${v.tip ? ` title="${esc(v.tip)}"` : ""}>${esc(v.label)}</span> ` : ""}${ovNumHtml(v)}</span>`;
 const ovPxHtml = px => !px ? "" : `<span class="ov-px">收 <b class="ov-vn">${esc(px.close)}</b>`
   + (px.chg ? ` <b class="ov-vn">${sgn(px.sign, esc(px.chg))}</b>` : "") + (px.note ? ` <span class="ov-sub">（${esc(px.note)} 價）</span>` : "") + `</span>`;
 function ovEntryHtml(e, withSrc){
   let h = `<div class="ov-e">`;
-  if (withSrc) h += `<span class="ov-eid"><b>${esc(e.id)}</b> ${esc(e.short)}</span>`;
-  if (e.rank !== null) h += `<span class="ov-v"><b class="ov-vn">第 ${ovFmt(e.rank, 0)} 名</b></span>`;
+  if (withSrc) h += `<span class="ov-eid"><b>${esc(e.id)}</b> ${esc(e.short)}${e.dnote ? ` <span class="ov-sub ov-dn">${esc(e.dnote)}</span>` : ""}</span>`;
+  if (e.rankText) h += `<span class="ov-v"><b class="ov-vn">${esc(e.rankText)}</b></span>`;
   if (e.tag) h += `<span class="ov-v ov-tag">${esc(e.tag)}</span>`;
   // via：沒有金額的（象限名、過期來源的次產業名）當標籤接在來源名後；帶金額的（上卷前各次產業）另起一行列在數值之後
   const amt = e.via.some(v => v.text);
@@ -2476,7 +2509,7 @@ function ovTableHtml(layer, isStock){
     return `<div class="ov-na ov-pad">${esc(typeof layer.note === "string" && layer.note ? layer.note : "本日沒有出現在 2 個以上有效來源的項目")}</div>`;
   return `<div class="ov-ixs">` + rows.map(r => {
     let h = `<div class="ov-ix"><div class="ov-ixh">${ovNameHtml(r.key, r.name, isStock)}${isStock ? ovPxHtml(r.px) : ""}`
-      + `<span class="ov-cnt">清單數 ${ovFmt(r.count, 0)}</span></div>`;
+      + `<span class="ov-cnt">${r.streak ? `<span class="ov-stk">連續 ${ovFmt(r.streak, 0)} 日</span>` : ""}清單數 ${ovFmt(r.count, 0)}</span></div>`;
     for (let i = 0; i < r.entries.length; i++){
       const e = r.entries[i];
       if (!e.shared){ h += ovEntryHtml(e, true); continue; }
@@ -2489,31 +2522,36 @@ function ovTableHtml(layer, isStock){
   }).join("") + `</div>`;
 }
 // 來源狀態清單（放在收合的「來源與口徑說明」內）
-function ovSrcHtml(srcs, base){
+function ovSrcHtml(srcs, base, from){
   const grp = {};
   for (const s of srcs) if (s.groupName) (grp[s.groupName] = grp[s.groupName] || []).push(s.id);
   const gtxt = Object.keys(grp).filter(k => grp[k].length > 1).map(k => `${k}（${grp[k].join("、")}）`).join("；");
   const listed = s => s.items.map(x => x.key + (typeof x.name === "string" && x.name ? " " + x.name : "")
     + (Array.isArray(x.via) && x.via.length ? "（" + x.via.filter(v => typeof v === "string").join("、") + "）" : "")).join("、");
+  const tips = s => s.metrics.filter(m => m.tip).map(m => m.label + " " + m.tip).join("；");
   return `<div class="ov-src">` + `<div class="ov-sub">基準日 ${esc(ovDate(base) || "—")}（日頻來源的資料日須等於基準日才計入）</div>`
+    + (ovDate(from) ? `<div class="ov-sub">「連續 N 日」＝在本側本層交集表連續出現的天數（含本日），以每日快照計，快照自 ${esc(from)} 起；只是天數，不影響排序。</div>` : "")
     + (gtxt ? `<div class="ov-sub">同一計票群組內命中幾個來源都只算 1 票：${esc(gtxt)}——它們讀同一份資料的同一個區間，不是獨立來源。</div>` : "")
     + srcs.map(s => `<div class="ov-srow"><b>${esc(s.id)}</b> ${esc(s.name)}`
       + `<span class="ov-badge">資料日 ${esc(s.date || "—")}</span><span class="ov-badge ov-st">${esc(s.text)}</span>`
       + (s.n !== null && s.status !== "fail" && s.status !== "excluded" ? `<span class="ov-badge">${ovFmt(s.n, 0)} 項</span>` : "")
       + (s.groupName ? `<span class="ov-badge">計票群組：${esc(s.groupName)}</span>` : "")
       + (s.note ? `<span class="ov-sub">${esc(s.note)}</span>` : "")
+      + (tips(s) ? `<span class="ov-sub">口徑：${esc(tips(s))}</span>` : "")
+      + (s.netSkipped ? `<span class="ov-sub">入選次產業合計：範圍內有 ${ovFmt(s.netSkipped, 0)} 筆持股變動的來源檔沒有金額，未計入</span>` : "")
       + (s.unmapped.length ? `<span class="ov-sub">未上卷（一個次產業名對到多個產業或查無對映）：${esc(s.unmapped.join("、"))}</span>` : "")
       + (!s.counted && s.items.length ? `<span class="ov-sub">另列（不計入交集）：${esc(listed(s))}</span>` : "")
       + `</div>`).join("") + `</div>`;
 }
-// 各來源清單（規格 §8.4-3）：逐來源一個預設收合的 <details>；順序＝資料檔 items 順序，不另排序、不計分；未計入的來源照列並標明。
-// 有名次的來源列前 OV_TOP_N 項，沒有名次的來源全列（見 ovTop）
-function ovTopsHtml(layer, isStock, tag){
+// 各來源清單（規格 §8.4-3、§9.1-7）：逐來源一個預設收合的 <details>；有名次者依名次列前 OV_TOP_N 項，其餘全列並依數值排序顯示（見 ovTop）；
+// 不計分；未計入的來源照列並標明。
+const OV_ORDER = { rank: () => "依名次", desc: by => `依${by}由大到小`, asc: by => `依${by}由小到大`, file: () => "資料檔順序" };
+function ovTopsHtml(layer, isStock, tag, side){
   return ovSources(layer).filter(s => s.items.length).map(s => {
-    const top = ovTop(s, layer.base_date, OV_TOP_N);
-    const sum = `<b>${esc(s.id)}</b> ${esc(ovShort(s.name))}<span class="ov-sub">　${ovFmt(s.items.length, 0)} 項`
+    const top = ovTop(s, layer.base_date, OV_TOP_N, side);
+    const sum = `<b>${esc(s.id)}</b> ${esc(s.short)}<span class="ov-sub">　${ovFmt(s.items.length, 0)} 項`
       + (s.items.length > top.length ? `，列前 ${ovFmt(top.length, 0)} 項` : "") + (s.counted ? "" : `｜未計入（${esc(s.text)}）`) + `</span>`;
-    const body = `<div class="ov-sub">${esc(s.name)}｜資料日 ${esc(s.date || "—")}｜順序＝資料檔順序</div>` + top.map(t =>
+    const body = `<div class="ov-sub">${esc(s.name)}｜資料日 ${esc(s.date || "—")}｜${esc(OV_ORDER[top.order](top.by))}</div>` + top.map(t =>
       `<div class="ov-ix"><div class="ov-ixh">${ovNameHtml(t.key, t.name, isStock)}${isStock ? ovPxHtml(t.px) : ""}</div>${ovEntryHtml(t.entry, false)}</div>`).join("");
     return ovDet(tag + ":" + s.id, sum, body, "ov-top");
   }).join("") || `<div class="ov-na ov-pad">沒有可列出的來源清單</div>`;
@@ -2574,7 +2612,8 @@ function ovRender(){
   const expl = `<div class="ov-note">依「出現在幾個來源清單」由多到少排列——這個排序<b>沒有回測依據</b>（資金流入側：使用者 2026-11-12 裁定標示後先上線；資金流出側：2026-11-13 沿用同一裁定條件追加；每日快照留存供事後驗證）。`
     + `「清單數」以計票群組計（同檔同窗的來源併為一組、只算 1 票，各來源仍分別列出）。`
     + `每列列出命中的來源與該來源自己的入選數值（例：近 5 日淨額、名次、驚喜%），個股另附收盤與漲跌；這些數值僅供對照，<b>不影響排序</b>。`
-    + `C（主動 ETF 次產業）列的是各入選次產業自己的金額：同一持股可能同屬多個次產業，不可相加，故不列上卷合計與名次。`
+    + `C（主動 ETF 次產業）各入選次產業的金額不可相加（同一持股可能同屬多個次產業）；「入選次產業合計」＝只含列出的入選次產業、每筆 ETF×個股只計一次的合計，不代表整個產業的主動淨額；只有一個入選次產業時與其金額相同、不另列；不列名次。`
+    + `名次寫明方向與母數（例：淨買第 2／10＝淨買清單 10 項中的第 2）。來源名後的日期或月份＝該來源的資料日（與基準日不同時才標）。`
     + (out
       ? `目前顯示<b>資金流出側</b>：各來源是流入側的鏡像——A 近 5 日三大法人淨賣前 10、B 籌碼雷達「加速流出」象限（與 A 同檔同窗、併為一組）、C 主動 ETF 次產業減碼前 10、E 日級輪動雷達連續 3 日「轉弱」或「落後」；a 外資投信同步賣超、b 主動 ETF 跨 ETF 減碼共識（≥2 檔）、d 月營收 Miss／低預期仍Miss、e 千張大戶週減前 20。`
         + `連湧／新湧（D）與選股二追蹤名單（c）沒有流出側的對應來源，不納入。本表只描述資金流出的現況，不是操作建議。`
@@ -2596,13 +2635,13 @@ function ovRender(){
       const skip = ovSkipLines(sd.sectors).concat(ovSkipLines(sd.stocks));
       if (skip.length) h += `<div class="ov-skip">` + skip.map(t => `<div>${esc(t)}</div>`).join("") + `</div>`;
       h += ovDet("expl", "來源與口徑說明", expl + meta
-        + `<div class="ov-lbl">類股層來源（主鍵＝產業鏈「產業」，47 條，多對多、非市佔）</div>` + ovSrcHtml(ovSources(sd.sectors), sd.sectors.base_date)
-        + `<div class="ov-lbl">個股層來源（主鍵＝股票代號）</div>` + ovSrcHtml(ovSources(sd.stocks), sd.stocks.base_date));
+        + `<div class="ov-lbl">類股層來源（主鍵＝產業鏈「產業」，47 條，多對多、非市佔）</div>` + ovSrcHtml(ovSources(sd.sectors), sd.sectors.base_date, sd.sectors.streak_from)
+        + `<div class="ov-lbl">個股層來源（主鍵＝股票代號）</div>` + ovSrcHtml(ovSources(sd.stocks), sd.stocks.base_date, sd.stocks.streak_from));
       h += `<div class="msection">類股交集<span class="n">${out ? "資金流出側" : "資金流入側"}</span></div>` + ovTableHtml(sd.sectors, false);
       h += `<div class="msection">個股交集<span class="n">${out ? "資金流出側" : "資金流入側"}</span></div>` + ovTableHtml(sd.stocks, true);
-      h += `<div class="msection">各來源清單<span class="n">${out ? "資金流出側" : "資金流入側"} · 資料檔順序 · 不另排序不計分</span></div>`
-        + `<div class="ov-lbl">類股層</div>` + ovTopsHtml(sd.sectors, false, OV.side + ":sec")
-        + `<div class="ov-lbl">個股層</div>` + ovTopsHtml(sd.stocks, true, OV.side + ":stk");
+      h += `<div class="msection">各來源清單<span class="n">${out ? "資金流出側" : "資金流入側"} · 有名次者依名次，其餘依數值 · 不計分</span></div>`
+        + `<div class="ov-lbl">類股層</div>` + ovTopsHtml(sd.sectors, false, OV.side + ":sec", OV.side)
+        + `<div class="ov-lbl">個股層</div>` + ovTopsHtml(sd.stocks, true, OV.side + ":stk", OV.side);
     }
   }
   h += `<div class="ov-myhold">` + ovHoldHtml(j) + `</div>`;

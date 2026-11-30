@@ -31,6 +31,10 @@
 # 項目帶 m（該來源用來入選的實際數值）、rank、tag、viam（C：各入選次產業自己的金額，不帶上卷合計——會重複計算）；個股層的項目與交集列帶 px（diag 的收盤與漲跌）。
 # 各欄取自哪個實檔欄位、單位與取不到者，見 docs/market-overview.md §8.1 定案表。
 #
+# §9（2026-11-30，只增欄位、不改任何判定）：交集列 streak（連續上榜的每日快照天數）＋層級 streak_from；C 項目 m.net（去重後合計，
+# 見 c_dedup_net）；來源 rank_label（名次的方向詞）、short（條目短名）、list_desc（各來源清單的顯示方向）、net_skipped；metrics 的 tip（口徑短提示）。
+# 定案見 docs/market-overview.md §9.3。
+#
 # B／E／e／b 為前端口徑的 Python 移植，tests/test_overview_build.py 以 node 抽 index.html 對跑、逐位比對。
 #
 # 冪等：generated_at 以外內容相同時不重寫檔（不產生 commit 噪音）。
@@ -62,7 +66,9 @@ CODE_RE = re.compile(r"^\d{4}[0-9A-Z]{0,2}$")
 
 TOP_A = 10                 # A：淨買（流出側：淨賣）金額前 10
 TOP_C = 10                 # C：次產業加碼（流出側：減碼）前 10
-VIA_NOTE_C = "各次產業金額；同一持股可能同屬多個次產業，不可相加"
+VIA_NOTE_C = "各次產業金額；同一持股可能同屬多個次產業，不可相加"    # 沒有去重後合計時（diff.etfs 或 classify 不可用）
+VIA_NOTE_C_NET = "次產業金額不可相加；合計已去重，只含入選次產業"                    # §9.1-2
+STREAK_MAX = 400           # 連續上榜天數往回數的上限（防呆；每日快照自 2026-11-12 起）
 RADAR_MIN_N = 8            # ＝index.html RADAR_MIN_N
 RRGD_N, RRGD_K, RRGD_PERSIST = 12, 10, 3   # ＝index.html RRGD_N／RRGD_K／RRGD_PERSIST
 HOLDER_TOP = 20            # ＝index.html radarHolders 的 slice(0,20)
@@ -117,9 +123,12 @@ def rnd(v, dp: int):
     return r if math.isfinite(r) else None
 
 
-def _mt(k, label, unit, digits, signed=False):
-    """來源的數值中繼資料一欄：前端依此通用渲染（label／unit 視為外來字串、一律 esc）。"""
-    return {"k": k, "label": label, "unit": unit, "digits": digits, "signed": signed}
+def _mt(k, label, unit, digits, signed=False, tip=None):
+    """來源的數值中繼資料一欄：前端依此通用渲染（label／unit／tip 視為外來字串、一律 esc）。tip（§9.1-6）＝口徑短提示，沒有就不寫。"""
+    m = {"k": k, "label": label, "unit": unit, "digits": digits, "signed": signed}
+    if tip:
+        m["tip"] = tip
+    return m
 
 
 # ---------- 口徑移植：籌碼雷達（index.html radarQuad／radarPoints） ----------
@@ -340,6 +349,51 @@ def roll_up(subs: list[str], parents: dict[str, list[str]], vals: dict | None = 
     return items, unmapped
 
 
+def code_pairs(classify) -> dict[str, set] | None:
+    """classify.json map[code].p → {代號: {(產業, 次產業), …}}；形狀不合回 None"""
+    mp = classify.get("map") if isinstance(classify, dict) else None
+    if not isinstance(mp, dict) or not mp:
+        return None
+    out = {}
+    for code, v in mp.items():
+        ps = {(p[0], p[1]) for p in (v.get("p") if isinstance(v, dict) and isinstance(v.get("p"), list) else [])
+              if isinstance(p, list) and len(p) == 2 and isinstance(p[0], str) and isinstance(p[1], str)}
+        if ps:
+            out[code] = ps
+    return out or None
+
+
+def c_dedup_net(diff, pairs, items):
+    """§9.1-2：C 各項目（產業）的**去重後合計**（元）。回 ({產業: 元｜None}, 範圍內金額不是有限數而未計的筆數)；算不了回 (None, 0)。
+    路徑＝diff.etfs[<ETF>].buy＋.sell 逐筆 (ETF, 個股) 的 val（ETF 維度的唯一正確路徑；不可走 subs[].detail[]，會重複計算）。
+    範圍＝該產業**入選次產業**（項目的 via）的聯集：一筆 (ETF, 個股) 只要屬於其中任一個次產業就計入，且**只計一次**。
+    只取 d1 等於 primary_date 的 ETF——diff.subs／stocks 本來就只由這些 ETF 組成，口徑才對得上（單一次產業的項目，合計＝該次產業金額）。
+    某產業範圍內一筆有限數都沒有 → None（不當 0）。"""
+    etfs = diff.get("etfs") if isinstance(diff, dict) else None
+    prim = norm_date(diff.get("primary_date")) if isinstance(diff, dict) else None
+    if not isinstance(etfs, dict) or not etfs or not pairs or not prim:
+        return None, 0
+    want = {(it["key"], s) for it in items for s in it.get("via") or []}
+    tot: dict[str, float] = {}
+    skipped = 0
+    for e in etfs.values():
+        if not isinstance(e, dict) or norm_date(e.get("d1")) != prim:
+            continue
+        for side_rows in (e.get("buy"), e.get("sell")):
+            for r in side_rows if isinstance(side_rows, list) else []:
+                if not isinstance(r, dict) or not isinstance(r.get("c"), str):
+                    continue
+                inds = {p[0] for p in pairs.get(r["c"], ()) if p in want}   # set：同一筆在同一產業只計一次
+                if not inds:
+                    continue
+                if not fin(r.get("val")):
+                    skipped += 1
+                    continue
+                for k in inds:
+                    tot[k] = tot.get(k, 0) + r["val"]
+    return {it["key"]: tot.get(it["key"]) for it in items}, skipped
+
+
 # ---------- 容許窗 ----------
 
 def _d(s: str) -> dt.date:
@@ -389,7 +443,7 @@ def src_A(sr, side="in"):
     pos = [r for r in rows if isinstance(r, dict) and isinstance(r.get("sector"), str)
            and fin(r.get("net_amt_k")) and sg * r["net_amt_k"] > 0]
     pos.sort(key=lambda r: (-sg * r["net_amt_k"], r["sector"]))
-    return {"date": date, "metrics": [_mt("net", "近5日淨額", "億", 2, True)],
+    return {"date": date, "metrics": [_mt("net", "近5日淨額", "億", 2, True)], "rank_label": "淨買" if sg > 0 else "淨賣",
             "items": [{"key": r["sector"], "m": {"net": rnd(r["net_amt_k"] / 1e5, 2)}, "rank": i + 1} for i, r in enumerate(pos[:TOP_A])]}
 
 
@@ -403,11 +457,12 @@ def src_B(sr, side="in"):
     if not pts:
         raise ValueError("r5／r20 無可比類股")
     return {"date": date, "metrics": [_mt("a5", "近5日日均", "億/日", 2, True), _mt("a20", "近20日日均", "億/日", 2, True)],
+            "list_desc": SIDES[side]["sign"] > 0,
             "items": [{"key": p["sector"], "m": {"a5": rnd(p["a5"], 2), "a20": rnd(p["x"], 2)}}
                       for p in sorted(pts, key=lambda p: p["sector"]) if p["q"] == quad]}
 
 
-def src_C(diff, parents, side="in"):
+def src_C(diff, parents, side="in", pairs=None):
     sg = SIDES[side]["sign"]
     date = norm_date(diff.get("primary_date"))
     subs = diff.get("subs")
@@ -417,7 +472,7 @@ def src_C(diff, parents, side="in"):
     pos.sort(key=lambda s: (-sg * s["val"], s["name"]))
     names = [s["name"] for s in pos[:TOP_C]]
     # C 沒有項目層的數值欄（metrics 為空）；viam 的單位與格式另由 via_metric 說明，via_note 是畫面上的短說明
-    vmeta = {"metrics": [], "via_metric": _mt("val", "主動淨額", "億", 2, True), "via_note": VIA_NOTE_C}
+    vmeta = {"metrics": [], "via_metric": _mt("val", "主動淨額", "億", 2, True), "via_note": VIA_NOTE_C, "short": "主動 ETF 次產業"}
     if parents is None:
         return {"date": date, "items": [], "subs": names, "listed": True, **vmeta,
                 "note": "次產業對映檔（classify.json）讀不到，無法上卷到產業：另列、不計入交集"}
@@ -425,6 +480,15 @@ def src_C(diff, parents, side="in"):
     for s in pos[:TOP_C]:
         vals.setdefault(s["name"], s["val"])    # 同名只取第一筆（實檔次產業名不重複）
     items, unmapped = roll_up(names, parents, vals)
+    # §9.1-2：去重後合計（只增欄位；成員、順序、viam 都不動，仍不帶 rank）。算不了（沒有 etfs 或個股對映）就維持沒有合計的舊形狀
+    net, skipped = c_dedup_net(diff, pairs, items)
+    if net is not None:
+        for it in items:
+            it["m"] = {"net": rnd(net[it["key"]] / 1e8, 2) if fin(net[it["key"]]) else None}
+        vmeta.update({"metrics": [_mt("net", "入選次產業合計", "億", 2, True, "只含下列入選次產業，同一筆 ETF×個股只計一次；不是整個產業的淨額")],
+                      "via_note": VIA_NOTE_C_NET, "list_desc": sg > 0})
+        if skipped:
+            vmeta["net_skipped"] = skipped   # 範圍內金額不是有限數而未計入合計的 (ETF, 個股) 筆數（不靜默；前端在收合的來源說明內顯示）
     return {"date": date, "items": items, "subs": names, "unmapped": unmapped, **vmeta}
 
 
@@ -458,7 +522,8 @@ def src_E(series, side="in"):
     for q, sort_key in SIDES[side]["rrgd"]:
         items += [{"key": k, "via": [q], "m": {"rs": rnd(p["coords"][k][t][0], 2), "mom": rnd(p["coords"][k][t][1], 2)}}
                   for k in rrgd_persist_list(p["coords"], t, q, RRGD_PERSIST, sort_key)]
-    return {"date": date, "metrics": [_mt("rs", "RS-Ratio", "", 2), _mt("mom", "RS-Momentum", "", 2)],
+    return {"date": date, "metrics": [_mt("rs", "RS-Ratio", "", 2, tip="100 為分界"), _mt("mom", "RS-Momentum", "", 2, tip="100 為分界")],
+            "list_desc": SIDES[side]["sign"] > 0,
             "items": sorted(items, key=lambda x: x["key"])}
 
 
@@ -483,8 +548,9 @@ def src_a(tf, side="in"):
     items = [x for x in (_stock_item(r.get("code"), r.get("name"), rank=i + 1,
                                      m={"f": _yi_k(r.get("f_amt_k")), "t": _yi_k(r.get("t_amt_k")), "str": _yi_k(r.get("strength_k"))})
                          for i, r in enumerate(rows) if isinstance(r, dict)) if x]
-    return {"date": date, "items": items,
-            "metrics": [_mt("f", "外資", "億", 2, True), _mt("t", "投信", "億", 2, True), _mt("str", "強度", "億", 2)]}
+    return {"date": date, "items": items, "rank_label": "同步買超" if side == "in" else "同步賣超",
+            "metrics": [_mt("f", "外資", "億", 2, True), _mt("t", "投信", "億", 2, True),
+                        _mt("str", "強度", "億", 2, tip="＝外資與投信金額較小者")]}
 
 
 def src_b(diff, side="in"):
@@ -495,8 +561,9 @@ def src_b(diff, side="in"):
     items = [x for x in (_stock_item(s.get("c"), s.get("n"),
                                      m={"n": aetf_n_buyers(s, sg), "val": rnd(s["val"] / 1e8, 2) if fin(s.get("val")) else None})
                          for s in aetf_co_buy(diff, sg)) if x]
-    return {"date": date, "items": items,
-            "metrics": [_mt("n", "同向ETF", "檔", 0), _mt("val", "主動淨額", "億", 2, True)]}
+    # list_desc：第一項是同向 ETF 檔數（不帶號），兩側都由多到少（流出側若由小到大會把共識最少的排最前）
+    return {"date": date, "items": items, "list_desc": True,
+            "metrics": [_mt("n", "同向ETF", "檔", 0), _mt("val", "全部 ETF 主動淨額", "億", 2, True, "含反向操作的 ETF，不是只加同向的")]}
 
 
 def src_c(track, side="in"):
@@ -508,7 +575,7 @@ def src_c(track, side="in"):
         raise ValueError("形狀不合")
     items = [x for x in (_stock_item(r.get("code"), r.get("name"), m={"score": rnd(r.get("last_score"), 1)})
                          for r in rows if isinstance(r, dict)) if x]
-    return {"date": date, "items": items, "metrics": [_mt("score", "多空總分", "分", 1)]}
+    return {"date": date, "items": items, "metrics": [_mt("score", "多空總分", "分", 1)], "list_desc": True}
 
 
 def src_d(rev, side="in"):
@@ -519,7 +586,7 @@ def src_d(rev, side="in"):
     items = [x for x in (_stock_item(r.get("code"), r.get("name"), tag=r.get("cls"),
                                      m={"sur": rnd(r.get("sur"), 1), "yoy": rnd(r.get("yoy"), 1)})
                          for r in rows if isinstance(r, dict) and r.get("cls") in SIDES[side]["rev_cls"]) if x]
-    return {"date": month, "items": items,
+    return {"date": month, "items": items, "short": "月營收", "list_desc": side == "in",
             "metrics": [_mt("sur", "驚喜", "%", 1, True), _mt("yoy", "年增", "%", 1, True)]}
 
 
@@ -529,7 +596,8 @@ def src_e(diag, side="in"):
         raise ValueError("無大戶資料或集保資料日不合")
     items = [x for x in (_stock_item(r["code"], r["name"], m={"hdw": rnd(r["hdw"], 2)}, rank=i + 1)
                          for i, r in enumerate(h[SIDES[side]["holders"]])) if x]
-    return {"date": h["hdd"], "items": items, "metrics": [_mt("hdw", "大戶持股比率週變化", "百分點", 2, True)]}
+    return {"date": h["hdd"], "items": items, "metrics": [_mt("hdw", "大戶持股比率週變化", "百分點", 2, True)],
+            "rank_label": "大戶增加" if side == "in" else "大戶減少"}
 
 
 # ---------- 交集 ----------
@@ -604,6 +672,13 @@ def judge(defs, got: dict, base_id: str, valid_fn) -> tuple[str | None, list[dic
         for k in ("via_metric", "via_note"):   # §8：items[].viam 的單位／格式與短說明（目前只有 C）
             if g.get(k):
                 s[k] = g[k]
+        for k in ("rank_label", "short"):      # §9：名次的方向詞、條目短名（短字串；前端通用渲染）
+            if g.get(k):
+                s[k] = g[k]
+        if fin(g.get("net_skipped")):
+            s["net_skipped"] = g["net_skipped"]
+        if isinstance(g.get("list_desc"), bool):   # §9.1-7：沒有名次的來源在「各來源清單」的顯示方向（True＝第一個數值由大到小）
+            s["list_desc"] = g["list_desc"]
         if g.get("listed"):
             s["status"] = "listed"
         elif base is None:
@@ -672,6 +747,77 @@ def intersect(sources: list[dict], with_name: bool) -> tuple[list[dict], str | N
     return rows, None
 
 
+# ---------- 連續上榜天數（§9.1-1；純描述，不參與任何判定） ----------
+
+def trading_dates(inp: dict) -> set[str]:
+    """已知交易日：chain_daily/series.json 的 dates ∪ sector_ranges_lite 各窗的 dates。只用來判斷兩個快照日之間有沒有缺交易日。"""
+    out: set[str] = set()
+    se, sr = inp.get("series"), inp.get("sr")
+    lists = [se.get("dates")] if isinstance(se, dict) else []
+    ws = sr.get("windows") if isinstance(sr, dict) else None
+    lists += [w.get("dates") for w in ws.values() if isinstance(w, dict)] if isinstance(ws, dict) else []
+    for ds in lists:
+        for d in ds if isinstance(ds, list) else []:
+            n = norm_date(d)
+            if n:
+                out.add(n)
+    return out
+
+
+def prev_trading_day(date: str, known: set[str]) -> str:
+    """date 的前一個交易日。已知交易日涵蓋的區間內以它為準（國定假日因此不算缺口）；區間外退回只排週末
+    （該區間內的國定假日會被當成缺口＝少數、不會多數）。"""
+    lo, hi = (min(known), max(known)) if known else (None, None)
+    d = _d(date)
+    while True:
+        d -= dt.timedelta(days=1)
+        s = d.isoformat()
+        if (s in known) if (lo and lo <= s <= hi) else d.weekday() < 5:
+            return s
+
+
+def snap_keys(snap, date: str, side: str, layer: str):
+    """某日快照在該側該層交集表的鍵集合；快照不存在／形狀不合／檔內日期不符／該側不存在（舊檔沒有 out）→ None。"""
+    if not isinstance(snap, dict) or snap.get("schema") != SCHEMA or snap.get("date") != date:
+        return None
+    blk = snap if side == "in" else snap.get("out")
+    lay = blk.get(layer) if isinstance(blk, dict) else None
+    rows = lay.get("rows") if isinstance(lay, dict) else None
+    if not isinstance(rows, list):
+        return None
+    return {r["key"] for r in rows if isinstance(r, dict) and isinstance(r.get("key"), str)}
+
+
+def add_streak(out: dict, snap_fn, known: set[str]) -> None:
+    """就地附加 rows[].streak（含本日的連續上榜天數，正整數）與層級 streak_from（往回數到的最早快照日）。
+    snap_fn(date) → 該日每日快照（已解析）或 None。**只讀比本日早的快照**——本日那份不讀，所以同一基準日重建結果相同、不會把本日算兩次。
+    缺口（前一交易日沒有快照、或該快照沒有這一側）即停。"""
+    base = out["date"]
+    chain, cur = [], base                     # chain＝由近到遠、彼此相連的快照日
+    while len(chain) < STREAK_MAX:
+        cur = prev_trading_day(cur, known)
+        s = snap_fn(cur) if snap_fn else None
+        if not isinstance(s, dict) or s.get("schema") != SCHEMA or s.get("date") != cur:
+            break
+        chain.append((cur, s))
+    for side, blk in (("in", out), ("out", out["out"])):
+        for layer in ("sectors", "stocks"):
+            sets = []
+            for d, s in chain:
+                ks = snap_keys(s, d, side, layer)
+                if ks is None:
+                    break
+                sets.append((d, ks))
+            for r in blk[layer]["rows"]:
+                n = 1
+                for _, ks in sets:
+                    if r["key"] not in ks:
+                        break
+                    n += 1
+                r["streak"] = n
+            blk[layer]["streak_from"] = sets[-1][0] if sets else base
+
+
 def px_map(diag):
     """§8.4：個股收盤與漲跌%，取自本站 data/diag/diag.json（c＝收盤、d1＝當日漲跌%、頂層 date＝該價格的資料日）。
     回 code → {close, chg_pct, date}｜None 的查詢函式；diag 讀不到、該檔不在 diag（涵蓋約 1200 檔）或收盤不是有限數 → None。純描述，不影響任何判定。"""
@@ -689,7 +835,8 @@ def px_map(diag):
 
 
 def build(inp: dict, gen: str) -> dict | None:
-    """inp＝{sr, tf, diff, morning, series, classify, track, rev, diag}，值為已解析 JSON 或 Exception／None。"""
+    """inp＝{sr, tf, diff, morning, series, classify, track, rev, diag}，值為已解析 JSON 或 Exception／None。
+    選填 inp["snap"]＝date → 該日每日快照（或 None）的函式，供連續上榜天數往回數；沒有就全部列 streak＝1。"""
     def run(fn, *keys):
         args = [inp.get(k) for k in keys]
         if any(not isinstance(a, dict) for a in args):
@@ -703,6 +850,7 @@ def build(inp: dict, gen: str) -> dict | None:
     px = px_map(inp.get("diag"))
     cl = inp.get("classify")
     parents = sub_parents(cl) if isinstance(cl, dict) else None
+    pairs = code_pairs(cl) if isinstance(cl, dict) else None
 
     def with_parents(fn, key):
         a = inp.get(key)
@@ -724,7 +872,9 @@ def build(inp: dict, gen: str) -> dict | None:
             out = {}
             for sid, *_ in defs:
                 fn, key = fns[sid]
-                if sid in ("C", "D"):
+                if sid == "C":
+                    out[sid] = with_parents(lambda a, p: src_C(a, p, side, pairs), key)
+                elif sid == "D":
                     out[sid] = with_parents(lambda a, p, fn=fn: fn(a, p, side), key)
                 else:
                     out[sid] = run(lambda a, fn=fn: fn(a, side), key)
@@ -755,8 +905,11 @@ def build(inp: dict, gen: str) -> dict | None:
     if not date:
         return None
     _, _, osec, ostk = layers("out")
-    return {"schema": SCHEMA, "date": date, "generated_at": gen, "label": LABEL, "side": "long",
-            "sectors": sectors, "stocks": stocks, "out": {"sectors": osec, "stocks": ostk}}
+    out = {"schema": SCHEMA, "date": date, "generated_at": gen, "label": LABEL, "side": "long",
+           "sectors": sectors, "stocks": stocks, "out": {"sectors": osec, "stocks": ostk}}
+    snap_fn = inp.get("snap")
+    add_streak(out, snap_fn if callable(snap_fn) else None, trading_dates(inp))
+    return out
 
 
 # ---------- 輸入／輸出 ----------
@@ -839,6 +992,18 @@ def main(argv=None) -> int:
     inp = load_local(root)
     for key, (repo, path) in SRC_FILES.items():
         inp[key] = fetch_remote(repo, path, a.src_root)
+    cache: dict = {}
+
+    def snap(date):
+        """每日快照（唯讀；本檔只會寫本日那一份，不回填、不改寫過去日期的檔）。讀不到／壞檔回 None。"""
+        if date not in cache:
+            try:
+                cache[date] = load_json(root / f"data/overview/daily/{date}.json")
+            except Exception:  # noqa: BLE001
+                cache[date] = None
+        return cache[date]
+
+    inp["snap"] = snap
     gen = dt.datetime.now(TAIPEI).isoformat(timespec="seconds")
     out = build(inp, gen)
     if out is None:
