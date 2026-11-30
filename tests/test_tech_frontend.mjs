@@ -17,7 +17,7 @@ const sb = { console };
 vm.createContext(sb);
 new vm.Script(pure + `
 Object.assign(this, { TECH_CODE_RE, TECH_MAS, TECH_SPANS, TECH_FIB, TECH_KIND, TECH_FUT, TECH_INDEX, techNum, techFmt, techSigned, techPct, techYi, techBarsStock, techAdjust, techBarsFut, techAgg, techW,
-  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptExpiry, techOptOi, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
+  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptExpiry, techOptOi, techProvBar, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
 const S = sb;
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log("ok  ", name); };
@@ -247,6 +247,20 @@ ok("techAdjust：還原價比原始價晚開始時，前段沿用第一個已知
   assert.deepEqual(R(a.bars.map(b => b.c)), [50, 50, 50, 100]);
 });
 
+ok("techProvBar：只在定格檔日期晚於最後一根且數值自洽時補；開盤取 09:05 前第一筆分鐘值並夾在高低之間，否則以收盤代替並標 noOpen", () => {
+  const ds = { date: "2026-11-30", index: { tse: { val: 41119.55, hi: 41181.35, lo: 40124.1, amt_yi: 9781.9 } } };
+  const ser = [{ t: "09:00", idx: 40220.68 }, { t: "09:01", idx: 40294.61 }];
+  assert.deepEqual(R(S.techProvBar(ds, ser, "2026-11-27")), { d: "2026-11-30", o: 40220.68, h: 41181.35, l: 40124.1, c: 41119.55, v: null, a: 978190000000, prov: true, noOpen: false });
+  const b = R(S.techProvBar(ds, null, "2026-11-27")); assert.equal(b.o, 41119.55); assert.equal(b.noOpen, true);
+  assert.equal(S.techProvBar(ds, [{ t: "09:30", idx: 40500 }], "2026-11-27").noOpen, true);            // 第一筆太晚 → 不當開盤
+  assert.equal(S.techProvBar(ds, [{ t: "09:00", idx: 39000 }], "2026-11-27").o, 40124.1);               // 夾進高低
+  assert.equal(S.techProvBar(ds, [{ t: "<x>", idx: 1 }, { t: "09:01", idx: 40300 }], "2026-11-27").o, 40300);
+  assert.equal(S.techProvBar(ds, ser, "2026-11-30"), null); assert.equal(S.techProvBar(ds, ser, "2026-12-01"), null);   // 不晚於最後一根
+  for (const bad of [null, {}, { date: "2026/11/30", index: ds.index }, { date: "2026-11-30" }, { date: "2026-11-30", index: { tse: { val: 41119, hi: null, lo: 40124 } } },
+    { date: "2026-11-30", index: { tse: { val: 41200, hi: 41181, lo: 40124 } } }, { date: "2026-11-30", index: { tse: { val: 0, hi: 1, lo: 0 } } }]) assert.equal(S.techProvBar(bad, ser, "2026-11-27"), null);
+  assert.equal(S.techProvBar({ date: "2026-11-30", index: { tse: { val: 100, hi: 101, lo: 99 } } }, null, "2026-11-27").a, null);
+});
+
 // ---------- 靜態守門 ----------
 const s0 = html.indexOf("// ================= 技術分析 tab"), s1 = html.indexOf("// ================= 選股二 tab");
 assert.ok(s0 > 0 && s1 > s0, "找不到技術分析 tab 區段");
@@ -266,7 +280,11 @@ ok("不標示（使用者 2026-11-30 裁定）：技術分析區段、SUBS.tech 
 });
 
 ok("網路：只有 techFetch 一處 fetch、只打 TECH_API；techRender 不呼叫 techQuery（切 tab 零請求）；load() 不碰", () => {
-  assert.equal(sec.split("fetch(").length - 1, 1);
+  assert.equal(sec.split(/(?<![A-Za-z])fetch\(/).length - 1, 1);
+  // 盤後暫補只讀兩支同源相對路徑、只在 techQuery 的加權指數分支內、且須為下一個交易日
+  assert.ok(sec.includes('const TECH_PROV_DS = "../taiwan-flow-live-v2/data/daysummary/latest.json", TECH_PROV_INTRA = "../taiwan-flow-live-v2/data/intraday/";'));
+  assert.equal(sec.split("techProvFetch(").length - 1, 2); assert.ok(sec.includes('if (TECH.code === "TAIEX" && bars.length){'));
+  assert.ok(sec.includes("prevTradingDay(ds.date) !== lastD"));
   assert.ok(sec.includes('const TECH_API = "https://api.finmindtrade.com/api/v4/data";'));
   assert.equal((sec.match(/https?:\/\//g) || []).length, 1, "區段內只允許 TECH_API 一個網址");
   const rf = sec.slice(sec.indexOf("function techRender(){"), sec.indexOf("// 事件：document 級委派"));
