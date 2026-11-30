@@ -120,7 +120,7 @@ const sec = html.slice(secStart, secEnd);
 ok("TABS：overview 排第一、共 20 個；預設 tab 仍是 insight；SUBS.overview 帶標示句", () => {
   const body = html.slice(html.indexOf("const TABS = ["), html.indexOf("];", html.indexOf("const TABS = [")));
   const tabs = [...body.matchAll(/\["([a-z0-9]+)","([^"]+)"\]/g)].map(m => [m[1], m[2]]);
-  assert.equal(tabs.length, 20);
+  assert.equal(tabs.length, 21);
   assert.deepEqual(tabs[0], ["overview", "市場總覽"]);
   assert.ok(/const state = \{ tab:"insight",/.test(html), "預設 tab 不得改變");
   const sub = html.match(/^\s*overview:"([^"]*)",/m);

@@ -143,8 +143,8 @@ const sec = html.slice(secStart, secEnd);
 ok("tab 順序：revenue 排在 sentiment 之後、dates 之前；共 20 個（2026-11-12 加市場總覽 overview）", () => {
   const body = html.slice(html.indexOf("const TABS = ["), html.indexOf("];", html.indexOf("const TABS = [")));
   const tabs = [...body.matchAll(/\["([a-z0-9]+)","([^"]+)"\]/g)].map(m => [m[1], m[2]]);
-  assert.equal(tabs.length, 20);
-  assert.deepEqual(tabs.slice(-3), [["sentiment", "市場情緒"], ["revenue", "月營收"], ["dates", "日期"]]);
+  assert.equal(tabs.length, 21);
+  assert.deepEqual(tabs.slice(-4), [["sentiment", "市場情緒"], ["revenue", "月營收"], ["tech", "技術分析"], ["dates", "日期"]]);
   const sub = html.match(/^\s*revenue:"([^"]*)",/m);
   assert.ok(sub && sub[1].includes("AI 研判，未經回測，非保證"), "SUBS.revenue 須帶標示句");
 });
@@ -237,7 +237,7 @@ ok("hash：rm 只在 tab=revenue 讀寫；頂列 stats 於本 tab 清空", () =>
   assert.ok(html.includes('if (out.tab === "revenue"){ const rm = String(q.get("rm") || "").trim(); if (HASH_RM_RE.test(rm)) out.rm = rm; }'));
   assert.ok(html.includes('if (state.tab === "revenue") REV.hashRm = h.rm || "";'));
   assert.equal(html.split('"rm="').length, 3, "rm 寫出只有 currentHash 內兩處（已定月份／清單未到前保留原值）");
-  assert.ok(/state\.tab === "pick2" \|\| state\.tab === "revenue"\)\{\n[^\n]*\n\s*el\.innerHTML = "";/.test(html));
+  assert.ok(/state\.tab === "pick2" \|\| state\.tab === "revenue" \|\| state\.tab === "tech"\)\{\n[^\n]*\n\s*el\.innerHTML = "";/.test(html));
 });
 
 // ---- 階段二之二（規格 §6）----
