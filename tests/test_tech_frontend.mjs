@@ -210,6 +210,35 @@ ok("techAnalyze：合成序列跑完整流程——十年線需 2400 日、各�
   assert.equal(S.techAnalyze(mk(10), {}), null);
 });
 
+ok("techRound 浮點（驗收 B2）：台股各升降單位的價位，上下檔都嚴格在現價兩側且為 step 的整數倍", () => {
+  assert.deepEqual(R(S.techRound(12.6)), { step: 0.2, below: 12.4, above: 12.8 });
+  assert.deepEqual(R(S.techRound(15.2)), { step: 0.2, below: 15, above: 15.4 });
+  const ticks = []; for (let p = 1; p < 10; p += 0.01) ticks.push(+p.toFixed(2)); for (let p = 10; p < 50; p += 0.05) ticks.push(+p.toFixed(2));
+  for (let p = 50; p < 100; p += 0.1) ticks.push(+p.toFixed(1)); for (let p = 100; p < 500; p += 0.5) ticks.push(+p.toFixed(1)); for (let p = 500; p <= 3000; p += 1) ticks.push(p);
+  for (const p of ticks){ const r = S.techRound(p); assert.ok(r.below < p && r.above > p, `${p} → ${JSON.stringify(r)}`);
+    for (const v of [r.below, r.above]) assert.ok(Math.abs(v / r.step - Math.round(v / r.step)) < 1e-6, `${p} ${v}`); assert.ok(r.above - r.below <= r.step * 2 + 1e-9); }
+});
+
+ok("techMerge 寬區間（驗收 B3）：區間涵蓋全部成員、各檔互不重疊、區內單點併入缺口", () => {
+  const z = S.techMerge([{ p: 93.584, kind: "fib", label: "a" }, { p: 95, kind: "ma", label: "b" }, { lo: 91, hi: 99, kind: "gap", label: "g" }, { p: 96.416, kind: "fib", label: "c" }, { p: 97, kind: "ma", label: "d" }, { p: 91.5, kind: "pp", label: "e" }, { p: 120, kind: "swing", label: "f" }], 90, 1);
+  assert.deepEqual(R(z.res.map(q => [q.lo, q.hi, q.items.length])), [[91, 99, 6], [120, 120, 1]]);
+  close(z.res[0].dist, 91 / 90 * 100 - 100);
+  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  for (let t = 0; t < 200; t++){
+    const lv = Array.from({ length: 25 }, () => { const p = 50 + rnd() * 100; return rnd() < 0.2 ? { lo: p, hi: p + rnd() * 12, kind: "gap", label: "" } : { p, kind: "ma", label: "" }; });
+    const zz = S.techMerge(lv, 100, 1.5), all = [...zz.sup, ...zz.res, ...zz.at].sort((a, b) => a.lo - b.lo);
+    assert.equal(all.reduce((s, q) => s + q.items.length, 0), 25);
+    for (const q of all) for (const i of q.items) assert.ok(i.lo >= q.lo - 1e-9 && i.hi <= q.hi + 1e-9);
+    for (let i = 1; i < all.length; i++) assert.ok(all[i].lo > all[i - 1].hi, "區間重疊");
+  }
+});
+
+ok("techAdjust：還原價比原始價晚開始時，前段沿用第一個已知係數（不得前段原始、後段還原）", () => {
+  const bars = [100, 100, 100, 100].map((c, i) => bar("2026-03-0" + (i + 1), c, c, c, c));
+  const a = S.techAdjust(bars, [{ date: "2026-03-03", close: 50 }, { date: "2026-03-04", close: 100 }]);
+  assert.deepEqual(R(a.bars.map(b => b.c)), [50, 50, 50, 100]);
+});
+
 // ---------- 靜態守門 ----------
 const s0 = html.indexOf("// ================= 技術分析 tab"), s1 = html.indexOf("// ================= 選股二 tab");
 assert.ok(s0 > 0 && s1 > s0, "找不到技術分析 tab 區段");
@@ -239,7 +268,7 @@ ok("網路：只有 techFetch 一處 fetch、只打 TECH_API；techRender 不呼
 });
 
 ok("機密與隱私：token 只經 fmToken() 進 query；區段內不碰 localStorage／sessionStorage／持股清單／location／console", () => {
-  assert.equal(sec.split("fmToken()").length - 1, 3);    // techFetch 組 query、techQuery 守門、techRender 守門
+  assert.equal(sec.split("fmToken()").length - 1, 4);    // techFetch 組 query＋遮罩、techQuery 守門、techRender 守門
   for (const bad of ["localStorage", "sessionStorage", "HOLD_KEY", "pm_holdings", "location.", "console.", "history."]) assert.ok(!sec.includes(bad), bad);
   assert.ok(!/Error\([^)]*(p\.toString|TECH_API)/.test(sec), "錯誤訊息不得帶網址");
 });
@@ -251,6 +280,11 @@ ok("安全：區段內 ${…} 直接引用資料欄位者必須包在 esc／tech
   assert.ok(sec.includes("esc(i.label)") && sec.includes("esc(title)"));
   assert.deepEqual(bad, []);
   assert.ok(sec.includes("TECH_CODE_RE.test(v)") && sec.includes("TECH_INDEX[ds.techidx]") && sec.includes("TECH_FUT[ds.techfut]"));
+});
+
+ok("櫃買不套臺指選擇權與外資台指期（驗收 B1）：只有加權指數設 futId；錯誤訊息先遮 token", () => {
+  assert.ok(sec.includes('if (TECH.code === "TAIEX") futId = "TX";') && !sec.includes("if (isIdx) futId"));
+  assert.ok(sec.includes('j.msg.split(tk).join("***")'));
 });
 
 ok("CSS：一律 .tech-* 前綴；支撐／壓力帶不用漲跌的紅綠色票", () => {
