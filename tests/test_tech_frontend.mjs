@@ -17,7 +17,7 @@ const sb = { console };
 vm.createContext(sb);
 new vm.Script(pure + `
 Object.assign(this, { TECH_CODE_RE, TECH_MAS, TECH_SPANS, TECH_FIB, TECH_KIND, TECH_FUT, TECH_INDEX, techNum, techFmt, techSigned, techPct, techYi, techBarsStock, techAdjust, techBarsFut, techAgg, techW,
-  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptOi, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
+  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptExpiry, techOptOi, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
 const S = sb;
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log("ok  ", name); };
@@ -164,12 +164,19 @@ ok("techAvwap／techRound／techPivot：手算值", () => {
   assert.deepEqual([p.p, p.r1, p.s1, p.r2, p.s2], [100, 110, 90, 120, 80]);
 });
 
-ok("techOptOi：只取一般時段、最近月契約；買賣權各取未平倉最大履約價", () => {
+ok("techOptExpiry：月契約第 3 個週三、Wn 第 n 個週三、Fn 第 n 個週五；其他形狀回 null", () => {
+  assert.equal(S.techOptExpiry("202612"), "2026-12-16"); assert.equal(S.techOptExpiry("202612W1"), "2026-12-02");
+  assert.equal(S.techOptExpiry("202611F4"), "2026-11-27"); assert.equal(S.techOptExpiry("202612F1"), "2026-12-04"); assert.equal(S.techOptExpiry("202701"), "2027-01-20");
+  for (const x of ["202612/202701", "2026", "202613", "202612W9", "202602W5", null, "<b>"]) assert.equal(S.techOptExpiry(x), null, String(x));
+});
+
+ok("techOptOi：一般時段、未到期契約依履約價加總；買權只看現價以上、賣權只看現價以下；資料日到期者不計", () => {
   const r = (ct, cp, k, oi, sess = "position") => ({ contract_date: ct, call_put: cp, strike_price: k, open_interest: oi, trading_session: sess });
-  const o = R(S.techOptOi([r("202612", "call", 46000, 500), r("202612", "call", 47000, 900), r("202612", "put", 44000, 800), r("202612", "put", 45000, 300),
-    r("202701", "call", 50000, 99999), r("202612W1", "put", 43000, 99999), r("202612", "call", 48000, 99999, "after_market"), r("202612", "x", 1, 1)]));
-  assert.deepEqual(o, { ct: "202612", call: { k: 47000, oi: 900 }, put: { k: 44000, oi: 800 } });
-  assert.equal(S.techOptOi([]), null);
+  const rows = [r("202612", "call", 42000, 500), r("202612W1", "call", 42000, 600), r("202612", "call", 43000, 900), r("202612", "call", 38000, 99999),
+    r("202612", "put", 36000, 800), r("202701", "put", 36000, 100), r("202612", "put", 35000, 850), r("202612", "put", 49800, 99999),
+    r("202611F4", "call", 40000, 99999), r("202611F4", "put", 39000, 99999), r("202612", "call", 44000, 99999, "after_market"), r("202612", "x", 41000, 9), r("202612/202701", "call", 41000, 99999)];
+  assert.deepEqual(R(S.techOptOi(rows, "2026-11-27", 39308)), { n: 3, call: { k: 42000, oi: 1100 }, put: { k: 36000, oi: 900 } });
+  assert.equal(S.techOptOi(rows, "2027-06-30", 39308), null); assert.equal(S.techOptOi([], "2026-11-27", 1), null);
 });
 
 ok("techForeign／techForeignStats：只收外資、淨額＝多−空、變化與百分位", () => {
@@ -196,12 +203,14 @@ ok("techMerge：相近併檔、種類數、支撐由近到遠、壓力由近到�
 
 ok("techAnalyze：合成序列跑完整流程——十年線需 2400 日、各方法都有產出、支撐都低於現價而壓力都高於現價", () => {
   const mk = nn => { const ds = days(nn, "2015-01-01"); let c = 100; return ds.map((d, i) => { const o = c; c = Math.max(20, c + Math.sin(i / 17) * 2 + Math.sin(i / 3) * 0.8 + 0.03); const h = Math.max(o, c) + 0.6, l = Math.min(o, c) - 0.6; return bar(d, o, h, l, c, 1e8 * (1 + (i % 23 === 0 ? 3 : 0)), 1e6); }); };
-  const A = S.techAnalyze(mk(2500), { per: "D", span: 240, opt: { ct: "202612", call: { k: 400, oi: 9 }, put: { k: 50, oi: 8 } }, foreign: [] });
+  const A = S.techAnalyze(mk(2500), { per: "D", span: 240, opt: { n: 2, call: { k: 400, oi: 9 }, put: { k: 50, oi: 8 } }, foreign: [] });
   assert.ok(A && A.price > 0);
   assert.ok(A.mas.find(m => m.n === 2400).v > 0, "2500 根應算得出十年線");
   for (const q of A.zones.sup) assert.ok(q.hi < A.price); for (const q of A.zones.res) assert.ok(q.lo > A.price);
   for (let i = 1; i < A.zones.sup.length; i++) assert.ok(A.zones.sup[i].hi < A.zones.sup[i - 1].hi);
   const kinds = new Set([...A.zones.sup, ...A.zones.res, ...A.zones.at].flatMap(q => q.items.map(i => i.kind)));
+  assert.ok(A.tol <= Math.max(A.atr * 0.25, A.price * 0.003) + 1e-9);
+  for (const q of [...A.zones.sup, ...A.zones.res, ...A.zones.at]) assert.ok(q.hi - q.lo <= 2 * A.tol + 1e-9, "缺口改以上下緣列入後，每檔寬度不得超過 2×tol");
   for (const k of ["ma", "swing", "fib", "vp", "vwap", "round", "pp", "opt"]) assert.ok(kinds.has(k), "缺方法 " + k);
   for (const q of [...A.zones.sup, ...A.zones.res]) assert.ok(q.share >= 0 && q.share <= 1.0000001);
   const B2 = S.techAnalyze(mk(300), { per: "W", span: 240 });
@@ -274,7 +283,7 @@ ok("機密與隱私：token 只經 fmToken() 進 query；區段內不碰 localSt
 
 ok("安全：區段內 ${…} 直接引用資料欄位者必須包在 esc／tech* 格式函式內；控制項值過白名單", () => {
   const bad = [...sec.matchAll(/\$\{\s*((?:d|q|i|b|m|st|A)\.[A-Za-z0-9_.]+)\s*\}/g)].map(m => m[1])
-    .filter(x => !/^(q\.kinds|q\.items\.length|st\.pct|st\.n|m\.n|d\.bars\.length|A\.zones\.at\.length|m\.nm|d\.futId|d\.name)$/.test(x));
+    .filter(x => !/^(q\.kinds|q\.items\.length|st\.pct|st\.n|m\.n|d\.bars\.length|A\.zones\.at\.length|m\.nm|d\.futId|d\.name|d\.opt\.n)$/.test(x));
   // m.nm／d.futId／d.name 只用來組中間字串（label、title），輸出時才過 esc：
   assert.ok(sec.includes("esc(i.label)") && sec.includes("esc(title)"));
   assert.deepEqual(bad, []);
