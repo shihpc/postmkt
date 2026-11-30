@@ -16,7 +16,7 @@ const pure = html.slice(html.indexOf(B), html.indexOf(E));
 const sb = { console };
 vm.createContext(sb);
 new vm.Script(pure + `
-Object.assign(this, { TECH_LABEL, TECH_CODE_RE, TECH_MAS, TECH_SPANS, TECH_FIB, TECH_KIND, TECH_FUT, TECH_INDEX, techNum, techFmt, techSigned, techPct, techYi, techBarsStock, techAdjust, techBarsFut, techAgg, techW,
+Object.assign(this, { TECH_CODE_RE, TECH_MAS, TECH_SPANS, TECH_FIB, TECH_KIND, TECH_FUT, TECH_INDEX, techNum, techFmt, techSigned, techPct, techYi, techBarsStock, techAdjust, techBarsFut, techAgg, techW,
   techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptOi, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
 const S = sb;
 let n = 0;
@@ -27,8 +27,7 @@ const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ $
 function days(nn, start = "2024-01-01"){ const out = []; const t = new Date(start + "T00:00:00Z"); while (out.length < nn){ const wd = t.getUTCDay(); if (wd !== 0 && wd !== 6) out.push(t.toISOString().slice(0, 10)); t.setUTCDate(t.getUTCDate() + 1); } return out; }
 const bar = (d, o, h, l, c, a = 1e8, v = 1e6) => ({ d, o, h, l, c, a, v });
 
-ok("常數：標示句逐字、十年線＝2400 日、黃金分割三檔、代號白名單", () => {
-  assert.equal(S.TECH_LABEL, "AI 研判，未經回測，非保證");
+ok("常數：十年線＝2400 日、黃金分割三檔、代號白名單", () => {
   assert.deepEqual(R(S.TECH_MAS.map(m => m[0])), [5, 10, 20, 60, 120, 240, 2400]);
   assert.equal(S.TECH_MAS[6][1], "十年線");
   assert.deepEqual(R(S.TECH_FIB), [0.382, 0.5, 0.618]);
@@ -244,17 +243,17 @@ const s0 = html.indexOf("// ================= 技術分析 tab"), s1 = html.inde
 assert.ok(s0 > 0 && s1 > s0, "找不到技術分析 tab 區段");
 const sec = html.slice(s0, s1);
 
-ok("tab 註冊：tech 排在 revenue 之後、dates 之前；SUBS.tech 帶標示句；render() 有自己的分支；頂列 stats 清空", () => {
+ok("tab 註冊：tech 排在 revenue 之後、dates 之前；render() 有自己的分支；頂列 stats 清空", () => {
   assert.ok(html.includes('["revenue","月營收"],["tech","技術分析"],["dates","日期"]'));
-  const sub = html.match(/^\s*tech:"([^"]*)",/m); assert.ok(sub && sub[1].includes("AI 研判，未經回測，非保證"));
+  const sub = html.match(/^\s*tech:"([^"]*)",/m); assert.ok(sub && sub[1].includes("支撐與壓力價位"));
   assert.ok(html.includes('else if (state.tab === "tech") techRender();'));
   assert.ok(/state\.tab === "tech"\)\{\n[^\n]*\n\s*el\.innerHTML = "";/.test(html));
 });
 
-ok("標示句：techRender 一開始就組出 tech-label，三種狀態（未載入 token／查詢中或失敗／有資料）都帶", () => {
-  const f = sec.slice(sec.indexOf("function techRender(){"));
-  assert.ok(f.indexOf("tech-label") < f.indexOf("if (!fmToken())"));
-  assert.ok(/let h = `<div class="tech">\$\{label\}/.test(f));
+ok("不標示（使用者 2026-11-30 裁定）：技術分析區段、SUBS.tech 與 CSS 不含「未經回測」標示句", () => {
+  assert.ok(!sec.includes("未經回測") || sec.split("未經回測").length === 2, "區段內只允許頂端註解提到一次");
+  assert.ok(!sec.includes("TECH_LABEL") && !html.includes("tech-label"));
+  const sub2 = html.match(/^\s*tech:"([^"]*)",/m); assert.ok(sub2 && !sub2[1].includes("未經回測"));
 });
 
 ok("網路：只有 techFetch 一處 fetch、只打 TECH_API；techRender 不呼叫 techQuery（切 tab 零請求）；load() 不碰", () => {

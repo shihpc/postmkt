@@ -208,8 +208,8 @@
 - **技術分析 `tech`**（規格、裁定與待實機確認項正本 `docs/tech-levels.md`）：grep `// ================= 技術分析 tab`；
   `function techRender`／`async function techQuery`／`async function techFetch`；純函式 `tech-pure:begin`～`end`
   （總入口 `function techAnalyze`）。現貨（指數／個股／ETF）與期貨（TX／MTX）的支撐壓力價位；**資料即時查 FinMind**
-  （token 走 query、只在記憶體；切 tab 零請求、按查詢才發），不讀持股清單、不加 hash key。硬約束：三種狀態都顯示
-  `TECH_LABEL`；不做綜合強度分數；支撐帶藍、壓力帶琥珀；CSS `.tech-*`。測試 `tests/test_tech_frontend.mjs`。
+  （token 走 query、只在記憶體；切 tab 零請求、按查詢才發），不讀持股清單、不加 hash key。**使用者裁定本 tab 不標「未經回測」句、不訂
+  到期日**（同檔 §1）。硬約束：不做綜合強度分數；支撐帶藍、壓力帶琥珀；CSS `.tech-*`。測試 `tests/test_tech_frontend.mjs`。
 
 存檔對應：「佈局」節同名各 tab 段（含口徑細節、實測與更正史）。
 
@@ -274,7 +274,6 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 | 選股二追蹤名單（含 Worker LINE 推播） | 2026-10-19 | `docs/pick2-score.md` §7 |
 | 月營收 Beat／Miss 分類 | 2026-11-12；2026-11-13 回測實跑後裁定標示不動、門檻維持 15／25 | `docs/revenue-beatmiss.md`、`docs/revenue-backtest.md` |
 | 市場總覽類股／個股交集排序（兩側）與我的持股對照 | 2026-11-12、11-13 | `docs/market-overview.md` |
-| 技術分析支撐壓力價位 | 2026-11-30 | `docs/tech-levels.md` |
 
 市場情緒為純描述（另有固定免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。
 
