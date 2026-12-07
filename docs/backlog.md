@@ -30,6 +30,11 @@
   - 前端測試：`esc(e.dnote)`／`esc(from)` 拿掉不會紅（兩者都先過日期格式檢查，但沒有突變守門）。
   - 後端測試 `test_s9_C_dedup_net_counts_each_etf_stock_once_per_industry` 裡 `assert net != bad` 的迴圈沒有鑑別力（前面已斷言等於 9.2）。
 
+## CI 不跑 e2e 測試（2026-12-07 登錄）
+- `test.yml` 沒有安裝 Playwright，`tests/test_pm_retry.py` 等需要 Chromium 的 e2e 測試在 CI 上一律 skip，
+  只有本機／雲端 session 有瀏覽器時才會跑。加技術分析 tab 後 `test_e2e_d_all_tabs_normal` 的 tab 數斷言
+  因此過期而沒有亮紅（2026-12-07 補正為 20）。是否讓 CI 也跑 e2e，待使用者裁定。
+
 ## 上線後尚未回查
 （2026-11-30 已回查並結案：交集表兩批的新欄位——11/30 晚間 diag 班產出資料日 2026-11-30，帶 `metrics`／`m`／`px`／`streak`／`rank_label`／C 的 `m.net`，連續天數隨日遞增；流出側 `out` 與早場 `us_gate` 亦已見於排程產出。）
 - 交集列的次產業名稱可能很長（例「網路設備(如數據機、網路卡、閘道器、路由器、網路電話)」），在手機上一個條目佔數行；可考慮截到括號前。2026-11-30 線上觀察。
