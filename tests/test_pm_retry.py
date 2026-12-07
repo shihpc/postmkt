@@ -325,7 +325,9 @@ def _tabs() -> list[str]:
 
 def test_e2e_d_all_tabs_normal(browser):
     tabs = _tabs()
-    assert len(tabs) == 19, tabs   # 2026-11-12 加月營收 revenue、市場總覽 overview；_tabs() 的 regex 只收純小寫 id（pick2 不計入），故 19 而非 20
+    # 2026-11-12 加月營收 revenue、市場總覽 overview；之後再加技術分析 tech（2026-12-07 補正本斷言）。
+    # _tabs() 的 regex 只收純小寫 id（pick2 不計入），故 TABS 共 21 個、這裡是 20。
+    assert len(tabs) == 20, tabs
     page, log = _open(browser, lambda n: False)
     page.goto(ORIGIN + "/postmkt/")
     page.wait_for_function("() => !!state.pmHead")
