@@ -243,6 +243,9 @@
   流入側輸出由 `tests/fixtures/overview_inflow_golden.json` 守門。**B／E／e／b 是前端口徑的 Python 移植**
   （`radarPoints`／`radarQuad`／`radarHolders`／RRGD 純函式（`rrgdPersistList`）／`nBuyers`／`nSellers`）：
   改前端這幾支要同步改本檔，`tests/test_overview_build.py` 以 node 對跑守門。
+- `src/build_techlevels.mjs`（node）→ `data/tech/taiex.json`（加權指數支撐／壓力帶；`diag.yml` overview 之後，
+  `continue-on-error`、commit 後才轉紅）。**算法只有 `index.html` 的 `tech-pure` 一份**，本檔抽出來執行、參數固定為 tab 預設
+  （日 K、1 年）；規格與契約 `docs/tech-levels.md` §7；測試 `tests/test_techlevels.mjs`。
 - `src/build_revenue.py` → `data/revenue/`（月營收 Beat／Miss；規格 `docs/revenue-beatmiss.md`）。輸入
   `data/revenue/universe.json`（次產業股票池）與 `expect.json`（A／B 層預期，人工維護、須附來源；
   **不得填彭博數值**）。
@@ -302,6 +305,8 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 - 同一 Worker 讀 raw main `data/pick2/track.json` 推 LINE；`track.json`／`user.json`／`daily/*.json` 欄位契約
   正本 `docs/pick2-score.md` §7。
 - 同一 Worker 讀 `data/revenue/index.json` 的 `latest` 決定是否 dispatch `revenue.yml`。
+- 同一 Worker 讀 raw main `data/tech/taiex.json`（加權指數支撐／壓力帶）做盤中點位穿越 LINE 提醒；欄位契約正本
+  `docs/tech-levels.md` §7。
 
 本機驗證跨站 tab：http.server 要起在各 repo 的**上一層**（例 `/home/user`），以 `/postmkt/` 開頁，
 `../taiwan-flows/` 等才可達；若同層有對應 checkout，部分測試會另驗真實檔。
