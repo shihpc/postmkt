@@ -106,6 +106,7 @@ ok("CLI --fixtures：寫檔、內容未變不重寫、不以舊資料日覆蓋�
 ok("靜態守門：token 只走標頭、不進網址；無 token 即失敗且不印環境值", () => {
   const src = fs.readFileSync(path.join(ROOT, "src/build_techlevels.mjs"), "utf8");
   assert.ok(src.includes("Authorization: `Bearer ${token}`"));
+  assert.ok(/try \{ j = await r\.json\(\); \} catch \{ throw new Error\(`FinMind \$\{dataset\} 回應非 JSON`\)/.test(src), "回應非 JSON 時不得轉述解析錯誤訊息");
   assert.ok(!/[?&]token=/.test(src) && !/token\s*:\s*token/.test(src), "token 不得放進 query");
   let code = 0, text = ""; try { execFileSync(process.execPath, [path.join(ROOT, "src/build_techlevels.mjs"), "--out", path.join(os.tmpdir(), "nope-techlv.json")], { encoding: "utf8", env: { PATH: process.env.PATH } }); } catch (e){ code = e.status; text = String(e.stdout); }
   assert.equal(code, 1); assert.match(text, /缺少 FINMIND_TOKEN/);

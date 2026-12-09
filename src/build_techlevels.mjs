@@ -73,7 +73,8 @@ async function fm(dataset, params, token){
   try { r = await fetch(`${FM}?${q}`, { headers: { Authorization: `Bearer ${token}` } }); }
   catch (e){ throw new Error(`FinMind ${dataset} 連線失敗（${e && e.name || "Error"}）`); }
   if (!r.ok) throw new Error(`FinMind ${dataset} HTTP ${r.status}`);
-  const j = await r.json();
+  let j = null;
+  try { j = await r.json(); } catch { throw new Error(`FinMind ${dataset} 回應非 JSON`); }   // 不轉述解析錯誤（其訊息會帶出回應開頭）
   if (!j || !Array.isArray(j.data)) throw new Error(`FinMind ${dataset} 回應格式不符`);
   return j.data;
 }
