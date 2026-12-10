@@ -263,7 +263,7 @@
 
 build／diag／mktbal／summary（各自 cron＋taiwan-flow-live-v2 Worker 哨兵 dispatch）；`revenue.yml`（**2026-12-10 起每月台北
 1–11 日每天跑、11 日後停止**（使用者裁定，`docs/revenue-beatmiss.md` §8）：Worker 主觸發台北 1–11 日 07:13 每天 dispatch 一次，
-規格在 `taiwan-flow-live-v2/docs/revenue-trigger.md`；GitHub cron `30 23 * * *` 每天兜底，第一步 `Taipei day gate` 在
+規格在 `taiwan-flow-live-v2/docs/revenue-trigger.md`；GitHub cron `30 23 * * *` 每天兜底，checkout 之後的 `Taipei day gate` 在
 schedule／push 事件且台北日 >11 時跳過其餘步驟（job success），`workflow_dispatch` 不受守門；**12 日以後的晚報／更正
 不會自動進當月檔**，要補只能手動 dispatch 帶 `months`）；
 `revenue-backtest.yml`（只有 `workflow_dispatch`）；`test.yml`；`canon.yml`（守本檔頂端區塊）。

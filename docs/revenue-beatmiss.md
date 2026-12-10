@@ -214,7 +214,7 @@
 3. 提早時點**無回測依據**（§7 回測的進場點是 10 日申報期限之後），畫面「AI 研判，未經回測，非保證」不變。
 4. **市場總覽照現狀**（驗收後追加詢問，使用者選「不動，照現狀」）：`build_overview.py` 的「d 月營收 Beat」仍讀 `index.json` 的 `latest`，
    所以每月初初版一出，總覽就改用只含已公布公司的初版月檔參與交集排序、上個月的完整月檔同時被換掉，總覽畫面不加初版標示。
-5. **事後驗證到期日 2027-02-04**（鐵律 8，裁定日起 8 週）：屆時檢查 2027-01 月初版與 11 日定稿的分類差異（各類檔數、
+5. **事後驗證到期日 2027-02-04**（鐵律 8，裁定日起 8 週）：屆時檢查 2026-12 營收月份在 2027-01-01～01-10 的初版與 2027-01-11 定稿的分類差異（各類檔數、
    個股改類比例），提請使用者裁定沿用、調整或撤回月初初版。
 
 ### 8.2 設計
@@ -225,8 +225,8 @@
   順延那一兩天產出的檔會標 `false`）。`preliminary` 是內容、不是時戳：`write_if_changed` 只忽略 `generated_at`，所以營收資料沒變、只有 `preliminary`
   由 `true` 翻成 `false` 時仍會寫檔（11 日那班正常會把初版轉正式）。`preliminary` 只在 `main()` 寫入，`build_month()` 不變（回測腳本不受影響）。
   `default_month` 不變（1 日＝上個月）。log 在初版時於月份後加「（初版）」。手動帶 `--month` 補跑舊月份時 `preliminary` 依實際產出日判定（通常為 `false`）。
-- **workflow** `.github/workflows/revenue.yml`：cron 改 `30 23 * * *`（每天 UTC 23:30＝台北隔日 07:30）；第一步 **`Taipei day gate`**（`id: gate`）以
-  `TZ=Asia/Taipei date +%-d` 取台北日，**事件為 `schedule` 或 `push` 且台北日 >11** 時印說明並輸出 `run=false`，其後 checkout／setup／install／build／commit
+- **workflow** `.github/workflows/revenue.yml`：cron 改 `30 23 * * *`（每天 UTC 23:30＝台北隔日 07:30）；第一步 checkout（無條件，守門失敗時 Notify 仍載得到本地 action），第二步 **`Taipei day gate`**（`id: gate`）以
+  `TZ=Asia/Taipei date +%-d` 取台北日，**事件為 `schedule` 或 `push` 且台北日 >11** 時印說明並輸出 `run=false`，其後 setup／install／build／commit
   全部 `if: steps.gate.outputs.run == 'true'` 跳過，job 結論為 success（不用 `continue-on-error`）。**`workflow_dispatch`（Worker 觸發與手動補跑）不受守門**。
   Notify failure 維持 `failure() || cancelled()`。
 - **前端**（月營收 tab）：`preliminary === true` 時在「已分析 N／M 檔」徽章旁加「初版：申報期內，每日更新至 M/11」（M＝營收月份的下個月，
@@ -239,7 +239,7 @@
 
 1. `python -m pytest tests/ -q` 全綠、`ruff check .` 乾淨；`node tests/test_revenue_frontend.mjs` 全過。
 2. `tests/test_revenue.py`：0 家不寫檔、1/3（未達五成）照寫且 `preliminary=true`；`is_preliminary` 邊界（10 日 `true`／11 日 `false`／12 月營收→隔年 1 月 10 日）；
-   資料不變只有 `preliminary` 翻轉時仍寫檔；workflow 守門結構（cron、第一步 gate、其後步驟的 `if:`、無 `continue-on-error`、條件不含 `workflow_dispatch`）。
+   資料不變只有 `preliminary` 翻轉時仍寫檔；workflow 守門結構（cron、第一步 checkout 無條件、第二步 gate、其後步驟的 `if:`、無 `continue-on-error`、條件不含 `workflow_dispatch`）。
 3. `tests/test_revenue_frontend.mjs`：徽章文字（11 月→12/11、12 月→1/11）、`true` 才出現、`false`／缺欄／非布林不出現；實跑 `revRender` 驗徽章緊接在「已分析」徽章之後且說明句只在初版出現。
 4. 上線後觀測（未做，需 push 後）：下個月 1 日起 revenue workflow 每天有一次 Worker dispatch 的 run、月檔帶 `preliminary:true`；11 日那班轉 `false`；12 日起 schedule run 只跑守門步驟、結論 success、無 commit。
 
