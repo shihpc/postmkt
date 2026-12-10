@@ -97,3 +97,35 @@
 1. 瀏覽器端直接查詢（token 走 query、跨域）在使用者實機的行為——既有分點查詢同一做法，推測可行。
 2. FinMind 錯誤訊息是否會回顯 token（前端已先遮罩再顯示）。
 3. 選擇權到期日遇假日順延時，推算會早一天把該契約視為已到期。
+
+## 7. 加權指數支撐／壓力帶產物 `data/tech/taiex.json`（2026-12-09）
+
+使用者 2026-12-09 裁定：LINE 盤中提醒由「加權指數 5 分急漲急跌」改為「加權指數穿越技術分析點位」（上漲、下跌一併），
+**只通知帶的上下緣**；鐵律 8 **沿用 §1 對本 tab 的裁定**（訊息不加註「AI 研判，未經回測，非保證」、不訂到期日）。
+偵測與推播在 taiwan-flow-live-v2 Worker（規格 `taiwan-flow-live-v2/docs/level-alerts.md`）；本站只負責每晚產出點位檔。
+
+- **產生**：`src/build_techlevels.mjs`（node）。**不另寫算法**：從 `index.html` 抽出 `tech-pure` 區段執行，參數固定為本 tab 預設
+  （加權指數、日 K、區間 1 年＝240 根），資料集與前端 `techQuery` 相同（`TaiwanStockPrice` TAIEX、外資台指期未平倉、TXO 單日；
+  FinMind 尚未發布當日加權指數時同樣以即時站定格檔暫補）。改 `tech-pure` 的算法，本產物隔日自動跟著變。
+- **排程**：`diag.yml` 的「Build tech levels」步驟（overview 之後；`continue-on-error`、commit 後才轉紅）。
+  失敗不寫檔＝沿用前一版；不以較舊的資料日覆蓋既有檔；內容（`generated_at` 以外）未變不重寫。
+- **機密**：`FINMIND_TOKEN` 只放 `Authorization` 標頭；錯誤訊息只印資料集名稱與狀態碼。
+- **欄位契約（schema 1，只增不改；消費者＝taiwan-flow-live-v2 Worker）**：
+
+| 欄位 | 內容 |
+|---|---|
+| `schema` | 整數 1 |
+| `generated_at` | UTC `Z` |
+| `symbol` | `"TAIEX"` |
+| `date` | 分析所用最後一根日 K 的日期（＝這份點位的資料日；隔一個交易日的盤中使用） |
+| `prov` | 最後一根是否為盤後暫補 |
+| `close` | 該日收盤 |
+| `tol`／`span`／`per` | 合併門檻、240、`"D"` |
+| `opt`／`foreign` | 選擇權未平倉、外資未平倉是否取得（未取得＝該項未列入，帶可能與頁面不同） |
+| `zones[]` | 由低到高、互不重疊：`side`（`S` 支撐／`A` 收盤所在／`R` 壓力，相對 `close`）、`lo`、`hi`（四捨五入到 0.01）、`kinds`（方法種類數）、`kind_names[]`、`items[].{p,label}` |
+
+- **驗收條件**：①`python -m pytest tests/ -q` 全綠（`tests/test_techlevels.mjs`：欄位契約、與 `techAnalyze` 逐檔相同、盤後暫補條件、
+  選擇權與外資旗標、資料不足不產出、不以舊蓋新、token 不進網址）；②合併後首次 `diag.yml` 實跑寫出 `data/tech/taiex.json`，
+  `date` 為當日、`opt` 與 `foreign` 為 true，並與頁面查加權指數（日 K、1 年）所見的帶逐檔對照相同（階段⑤，待首跑）。
+- **未驗證**：FinMind 的加權指數日資料、TXO 當日資料在 `diag.yml` 執行時點（約台北 21:06）是否已發布——未發布時前者走暫補、
+  後者 `opt=false`，隔日早上頁面查到的帶可能與本檔略有不同。首跑後依實況決定是否加一班晨間重算。

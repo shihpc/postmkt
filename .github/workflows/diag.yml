@@ -81,10 +81,19 @@ jobs:
         continue-on-error: true
         run: python src/build_overview.py
 
+      # 加權指數支撐／壓力帶（docs/tech-levels.md §7）：以 index.html 的 tech-pure 純函式算出，供 taiwan-flow-live-v2 Worker 的
+      # 盤中「點位穿越」LINE 提醒讀取。失敗不擋其餘產物（不寫檔＝沿用前一版，Worker 端以資料日判斷是否過期），commit 之後再轉紅。
+      - name: Build tech levels
+        id: techlv
+        continue-on-error: true
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: node src/build_techlevels.mjs
+
       - name: Commit and push
         uses: ./.github/actions/commit-data
         with:
-          paths: data/diag data/screen data/pick2 data/overview
+          paths: data/diag data/screen data/pick2 data/overview data/tech
           message: "data: diag"
           # data/screen 在 screen abort、data/pick2 在 pick2 失敗、data/overview 在 overview 失敗（皆不寫檔）時可能不存在，add_all 逐路徑容錯不致 pathspec 報錯
           add_all: "true"
@@ -94,6 +103,12 @@ jobs:
         if: steps.pick2.outcome == 'failure'
         run: |
           echo "::error::build_pick2 失敗（data/pick2 未更新；diag／screen 已照常 commit），詳見「Build pick2 track」步驟 log"
+          exit 1
+
+      - name: Fail if tech levels failed
+        if: always() && steps.techlv.outcome == 'failure'
+        run: |
+          echo "::error::build_techlevels 失敗（data/tech 未更新；其餘產物已照常 commit），詳見「Build tech levels」步驟 log"
           exit 1
 
       - name: Fail if overview failed
