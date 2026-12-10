@@ -235,19 +235,21 @@ def test_is_preliminary_boundaries():
 
 
 def test_revenue_workflow_day_gate():
-    # 2026-12-10 裁定：每天 cron，第一步台北日期守門只擋 schedule／push；不得用 continue-on-error
+    # 2026-12-10 裁定：每天 cron，台北日期守門只擋 schedule／push；不得用 continue-on-error
+    # 驗收建議後：checkout 不帶條件排第一步（守門失敗時 notify-failure 仍載得到本地 action），守門排第二步
     import yaml
     y = yaml.safe_load((br.ROOT / ".github" / "workflows" / "revenue.yml").read_text(encoding="utf-8"))
     on = y.get("on", y.get(True))
     assert [c["cron"] for c in on["schedule"]] == ["30 23 * * *"]
     assert "workflow_dispatch" in on and "push" in on
     steps = y["jobs"]["build"]["steps"]
-    assert steps[0]["id"] == "gate"
-    run = steps[0]["run"]
+    assert steps[0]["uses"].startswith("actions/checkout@") and "if" not in steps[0]
+    assert steps[1]["id"] == "gate" and "if" not in steps[1]
+    run = steps[1]["run"]
     assert "TZ=Asia/Taipei" in run and '-gt 11' in run and '"schedule"' in run and '"push"' in run
     cond = next(ln for ln in run.splitlines() if ln.strip().startswith("if "))
     assert "workflow_dispatch" not in cond                               # dispatch 不受守門
-    for s in steps[1:-1]:
+    for s in steps[2:-1]:
         assert s.get("if") == "steps.gate.outputs.run == 'true'", s
     assert steps[-1]["if"] == "failure() || cancelled()"
     assert all("continue-on-error" not in s for s in steps)

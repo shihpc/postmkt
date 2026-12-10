@@ -75,7 +75,7 @@ HOLDER_TOP = 20            # ＝index.html radarHolders 的 slice(0,20)
 HOLDER_MAX_AGE_DAYS = 10   # e（週頻）：集保資料日距基準日 0–10 個日曆日內才計入
 REV_CLS = ("高預期仍Beat", "Beat")
 REV_CLS_OUT = ("低預期仍Miss", "Miss")
-REV_VALID_UNTIL_DAY = 15   # d（月頻）：營收月份 M 自 M+1 月 1 日起、至 M+2 月 15 日止計入
+REV_VALID_UNTIL_DAY = 15   # d（月頻）：營收月份 M 自 M+1 月 1 日起、至 M+2 月 15 日止計入（2026-12-10 起月初即有初版月檔，總覽照用，見 docs/revenue-beatmiss.md §8.1）
 MIN_VALID = 2              # 有效來源少於 2 個時該表不輸出列
 FETCH_TIMEOUT = 30
 

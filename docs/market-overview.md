@@ -85,7 +85,7 @@ D 5 個（stale）、E 12 個；交集 **4 列**（併票前 5 列）。
 | a 外資投信同步買超 Top30 | **納入（基準）** | taiwan-flows `latest.json` `pages.sync.sync_buy` 全部（30 檔） | `latest.date` |
 | b 主動 ETF 加碼共識 | **納入** | `diff.stocks` 中 `by`（主動純額口徑）為正的 ETF 數 ≥2（同本站 aetf tab `aetfInsight` 的 `nBuyers(s)>=2`；不截前幾名） | `primary_date`，須等於基準日 |
 | c 選股二追蹤名單 | **納入** | `data/pick2/track.json` `tracking` 全部（`schema` 須為 1） | `track.date`，須等於基準日 |
-| d 月營收 Beat | **納入（月頻）** | `data/revenue/index.json` 的 `latest` 月份檔中 `cls` 為「高預期仍Beat」或「Beat」者 | 營收月份 M：基準日落在 **M+1 月 1 日～M+2 月 15 日**才計入（`REV_VALID_UNTIL_DAY`＝15；下一個月的營收約 11–16 日建置，留到 15 日） |
+| d 月營收 Beat | **納入（月頻）** | `data/revenue/index.json` 的 `latest` 月份檔中 `cls` 為「高預期仍Beat」或「Beat」者 | 營收月份 M：基準日落在 **M+1 月 1 日～M+2 月 15 日**才計入（`REV_VALID_UNTIL_DAY`＝15）。**2026-12-10 起月營收改為每月 1–11 日每日產出、1 日起即寫初版**（`docs/revenue-beatmiss.md` §8），`latest` 在每月初就換成新月份的初版；使用者裁定總覽照用、不加初版標示，所以月初這個來源只代表已公布的少數公司 |
 | e 千張大戶週增前 20 | **納入（週頻）** | 前端 `radarHolders(diag, "all").up`（`hdw`>0 依 `hdw` 遞減、同值依代號，前 20） | 集保資料日 `hdd`（全體最大值）：距基準日 **0–10 個日曆日**內才計入（`HOLDER_MAX_AGE_DAYS`＝10；週資料正常落後 ≤7 日，留假日餘裕） |
 | f 彙總分析精華標的 | **不納入** | 2026-11-09～11-12 八場自動彙總的標的標題有**七種不同寫法**（例：`｜方向：偏多`、`｜**偏多**`、`｜偏多`、`｜大型｜共振 2/3 份｜**偏多**`，另有一場沒有 `###` 標題），方向無法以固定規則可靠解析；輸出以 `status:"excluded"` 列出並說明 | — |
 

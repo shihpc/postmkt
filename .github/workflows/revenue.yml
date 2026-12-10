@@ -6,7 +6,7 @@ name: build revenue data
 # 代價（使用者已知悉）：台北 12 日以後的晚報與數字更正不會自動進當月檔，要補只能手動 workflow_dispatch 帶 months。
 # 觸發分工（規格 taiwan-flow-live-v2 docs/revenue-trigger.md）：**主觸發＝taiwan-flow-live-v2 Cloudflare Worker**
 # （cron "13 23 * * *"＋dayWindow 1–11＝台北每月 1–11 日 07:13，窗內每天 workflow_dispatch 本檔一次）；
-# 下方 schedule 是**兜底**（GitHub 排程可能延遲數小時或整次跳過）。cron 每天都醒，由第一步「台北日期守門」
+# 下方 schedule 是**兜底**（GitHub 排程可能延遲數小時或整次跳過）。cron 每天都醒，由 checkout 之後的「台北日期守門」
 # 在台北 12 日以後讓 build／commit 全部跳過（job 結論仍為 success）；守門只擋 schedule 與 push，
 # workflow_dispatch（Worker 觸發與手動補跑）一律放行。
 # 兩邊交錯無害：concurrency group 序列化、內容相同不寫檔。
@@ -41,6 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # checkout 不帶條件、排在守門之前：守門步驟萬一失敗，最後的 notify-failure（本地 action）仍載得到（2026-12-10 驗收建議）。
+      - uses: actions/checkout@v7
+
       # 台北日期守門（2026-12-10 裁定）：schedule／push 事件在台北日期 >11 時跳過 build 與 commit。
       # 用 step output＋if:，不用 continue-on-error（會吞掉真失敗）；被擋時 job 結論仍是 success。
       - name: Taipei day gate
@@ -57,9 +60,6 @@ jobs:
             echo "台北今日為 ${day} 日，事件 ${EVENT}，照常執行。"
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-
-      - uses: actions/checkout@v7
-        if: steps.gate.outputs.run == 'true'
 
       - uses: actions/setup-python@v7
         if: steps.gate.outputs.run == 'true'
