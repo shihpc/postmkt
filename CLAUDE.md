@@ -192,7 +192,7 @@
   - 資料日徽章取 **`market_daily.date`**（價格／法人資料日；`build_postmkt.py` grep
     `md_date = d_inst or lend_date`），不是 `pm.date`；兩者可能不同，要明講。
   - 股名刻意不完整（查不到顯示代號），**不得為了補股名新增請求**。
-- **月營收 `revenue`**（規格與驗收條件正本 `docs/revenue-beatmiss.md` §5、§6）：grep
+- **月營收 `revenue`**（規格與驗收條件正本 `docs/revenue-beatmiss.md` §5、§6、§8）：grep
   `// ================= 月營收 tab`；`function revRender`／`function revEnsure`／`function revLoadMonth`／
   `function revSetMonth`；純函式 `rev-pure:begin`～`end`。
   - 資料 `REV_BASE`＝`data/revenue/`：先 `index.json`（`months`／`latest`）再月份檔；`months` 空或 `latest`
@@ -204,6 +204,8 @@
   - 硬約束：分類與加速／減速中性色（`.rev-cls`）、不加燈號；漲跌著色只經 `revSgn()`，只用在月增%／年增%／
     驚喜%；數值 `revNum()`、字串 `revTxt()`；CSS `.rev-*`；未動 `tbl()`；表格在 `.tblbox` 內橫捲、未藏欄。
     三種畫面狀態都顯示標示句（`revLabel()`，退回常數 `REV_LABEL`）。
+  - 初版（2026-12-10，§8）：月檔 `preliminary === true` 才在「已分析 N／M 檔」旁加「初版：申報期內，每日更新至 M/11」
+    （`revPrelimText()`，M＝營收月份的下個月）並在說明列補 `REV_PRELIM_NOTE`；`false`／缺欄舊檔／非布林不顯示。
   - 測試 `tests/test_revenue_frontend.mjs`（樣本 `tests/fixtures/revenue_sample.json`）。
 - **技術分析 `tech`**（規格、裁定與待實機確認項正本 `docs/tech-levels.md`）：grep `// ================= 技術分析 tab`；
   `function techRender`／`async function techQuery`／`async function techFetch`；純函式 `tech-pure:begin`～`end`
@@ -248,7 +250,8 @@
   （日 K、1 年）；規格與契約 `docs/tech-levels.md` §7；測試 `tests/test_techlevels.mjs`。
 - `src/build_revenue.py` → `data/revenue/`（月營收 Beat／Miss；規格 `docs/revenue-beatmiss.md`）。輸入
   `data/revenue/universe.json`（次產業股票池）與 `expect.json`（A／B 層預期，人工維護、須附來源；
-  **不得填彭博數值**）。
+  **不得填彭博數值**）。**2026-12-10 使用者裁定（§8）**：可分析家數 ≥1 即寫檔（原五成門檻拿掉，0 家不寫）；
+  產出當下台北日期 ≤ 營收月份的下個月 10 日時 payload 帶 `preliminary:true`（`is_preliminary()`，翻轉時照寫檔）。
 - `src/backtest_revenue.py` → `data/revenue/backtest/`（`summary.json`＋`events.csv`；設計與**預先登錄判準**
   `docs/revenue-beatmiss.md` §7 已定案，不得回頭改）。只回測 C 層、不讀 `expect.json`、不改 `build_revenue.py`
   （`th_override()` 暫時覆寫後還原）。**沒有任何 tab 讀這份產出**；結論與報告見 `docs/revenue-backtest.md`
@@ -258,9 +261,11 @@
 
 ### workflows
 
-build／diag／mktbal／summary（各自 cron＋taiwan-flow-live-v2 Worker 哨兵 dispatch）；`revenue.yml`（Worker 主觸發：
-台北每月 11–16 日 07:13 看 `data/revenue/index.json` 的 `latest` 是否已到上個月、未到才 dispatch，規格在
-`taiwan-flow-live-v2/docs/revenue-trigger.md`；GitHub cron 每月 11–16 日 07:30 台北兜底，晚報／更正重算只靠它）；
+build／diag／mktbal／summary（各自 cron＋taiwan-flow-live-v2 Worker 哨兵 dispatch）；`revenue.yml`（**2026-12-10 起每月台北
+1–11 日每天跑、11 日後停止**（使用者裁定，`docs/revenue-beatmiss.md` §8）：Worker 主觸發台北 1–11 日 07:13 每天 dispatch 一次，
+規格在 `taiwan-flow-live-v2/docs/revenue-trigger.md`；GitHub cron `30 23 * * *` 每天兜底，第一步 `Taipei day gate` 在
+schedule／push 事件且台北日 >11 時跳過其餘步驟（job success），`workflow_dispatch` 不受守門；**12 日以後的晚報／更正
+不會自動進當月檔**，要補只能手動 dispatch 帶 `months`）；
 `revenue-backtest.yml`（只有 `workflow_dispatch`）；`test.yml`；`canon.yml`（守本檔頂端區塊）。
 commit／push 與失敗告警在 `.github/actions/` composite。
 
@@ -276,7 +281,7 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 | 籌碼雷達／社群聲量的紅綠、排行、雙確認建議、參考價位 | 2026-09-28 | `taiwan-stock-news/docs/social-display.md` §1b、`taiwan-flows/docs/radar-tab.md` |
 | 選股二多空總分（預設排序） | 2026-10-18 | `docs/pick2-score.md` |
 | 選股二追蹤名單（含 Worker LINE 推播） | 2026-10-19 | `docs/pick2-score.md` §7 |
-| 月營收 Beat／Miss 分類 | 2026-11-12；2026-11-13 回測實跑後裁定標示不動、門檻維持 15／25 | `docs/revenue-beatmiss.md`、`docs/revenue-backtest.md` |
+| 月營收 Beat／Miss 分類 | 2026-11-12；2026-11-13 回測實跑後裁定標示不動、門檻維持 15／25；2026-12-10 月初初版（提早時點無回測）標示不變 | `docs/revenue-beatmiss.md`（§8）、`docs/revenue-backtest.md` |
 | 市場總覽類股／個股交集排序（兩側）與我的持股對照 | 2026-11-12、11-13 | `docs/market-overview.md` |
 
 市場情緒為純描述（另有固定免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。

@@ -8,6 +8,8 @@
 #
 # 資料源：FinMind TaiwanStockMonthRevenue，逐檔查詢。月份用 revenue_year／revenue_month
 #   （date 欄是公布月、晚一個月）。全市場單次查詢（不帶 data_id）未實測，故不依賴。
+# 寫檔門檻（2026-12-10 使用者裁定，docs §8）：可分析家數 ≥1 即寫檔（原五成門檻拿掉）；
+#   產出當下台北日期 ≤ 下個月 10 日時 payload 帶 preliminary=true（初版，畫面另標）。
 # 預期基準：A／B＝data/revenue/expect.json（人工維護、附來源）；C＝模型。彭博數值不得進本 repo。
 #
 # 用法：
@@ -17,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import statistics
 import sys
@@ -36,7 +39,8 @@ REQ_SLEEP = 0.2                # 逐檔查詢間隔（秒）
 # ---- 口徑常數（改動＝改 docs/revenue-beatmiss.md §2＋CHANGELOG）----
 HIST_YEARS = 4                 # 季節性回看年數
 MIN_HIST = 2                   # 季節性至少要幾年有值才採用
-MIN_REPORTED = 0.5             # 已公布家數低於此比例不寫檔（月初 push 觸發時避免產出殘缺月檔）
+MIN_REPORTED_N = 1             # 可分析家數至少幾家才寫檔（2026-12-10 使用者裁定拿掉五成門檻，未達一半也寫初版）
+FILING_DEADLINE_DAY = 10       # 申報期限＝營收月份的下個月 10 日（本檔不處理假日順延，見 docs §8）
 FAIL_ABORT = 0.1               # 抓取失敗超過此比例即中止（資料源異常，避免誤列大量「未公布」）
 EQ_CLAMP = (0.75, 1.30)        # C 層預期季營收相對上季的上下限
 SHARE_BAND = 0.06              # 正常進度相對 k/3 的容許偏離
@@ -271,6 +275,18 @@ def default_month(today) -> tuple:
     return prev_m(today.year, today.month)
 
 
+def filing_deadline(y: int, m: int):
+    """營收月份 (y, m) 的申報期限日＝下個月 10 日（不計假日順延）。"""
+    ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+    return dt.date(ny, nm, FILING_DEADLINE_DAY)
+
+
+def is_preliminary(y: int, m: int, today) -> bool:
+    """產出當下（台北日期 today）仍在申報期內＝初版：today ≤ 下個月 10 日。
+    例：2026-11 營收，台北 2026-12-10（含）以前＝True，12-11 起＝False；12 月營收看隔年 1 月 10 日。"""
+    return today <= filing_deadline(y, m)
+
+
 # ================= I/O =================
 def fetch_series(codes: list, cache_dir: Path | None = None) -> dict:
     series, failed = {}, []
@@ -324,12 +340,13 @@ def main(argv=None) -> int:
     ap.add_argument("--month", action="append", help="營收月份 YYYY-MM，可重複；省略＝台北今日的上個月")
     ap.add_argument("--cache-dir", help="本機開發用：逐檔原始回應快取目錄")
     a = ap.parse_args(argv)
+    today = taipei_today()
     if a.month:
         targets = []
         for s in a.month:
             targets.append(parse_month(s))
     else:
-        targets = [default_month(taipei_today())]
+        targets = [default_month(today)]
     universe = json.loads((OUT_DIR / "universe.json").read_text(encoding="utf-8"))
     overrides = load_overrides(json.loads((OUT_DIR / "expect.json").read_text(encoding="utf-8")))
     codes = [s["code"] for lst in universe["sectors"].values() for s in lst]
@@ -338,12 +355,14 @@ def main(argv=None) -> int:
     series, failed = fetch_series(codes, Path(a.cache_dir) if a.cache_dir else None)
     for y, m in targets:
         payload = build_month(series, universe, overrides, y, m, failed)
-        if payload["reported_n"] < payload["universe_n"] * MIN_REPORTED:
-            print(f"{y}-{m:02d}：已公布 {payload['reported_n']}/{payload['universe_n']} 未達五成，略過不寫檔")
+        if payload["reported_n"] < MIN_REPORTED_N:
+            print(f"{y}-{m:02d}：已公布 {payload['reported_n']}/{payload['universe_n']}，無可分析公司，略過不寫檔")
             continue
+        # preliminary 是內容（不是時戳）：write_if_changed 只忽略 generated_at，翻轉時會照寫檔
+        payload["preliminary"] = is_preliminary(y, m, today)
         changed = write_if_changed(OUT_DIR / f"{y}-{m:02d}.json", payload)
         c = payload["counts"]
-        print(f"{y}-{m:02d} 已公布 {payload['reported_n']}/{payload['universe_n']}｜"
+        print(f"{y}-{m:02d}{'（初版）' if payload['preliminary'] else ''} 已公布 {payload['reported_n']}/{payload['universe_n']}｜"
               f"高預期Beat {c[CLS_HI_BEAT]}｜低預期Miss {c[CLS_LO_MISS]}｜Beat {c[CLS_BEAT]}｜Miss {c[CLS_MISS]}｜"
               f"{'已寫檔' if changed else '內容相同未重寫'}")
     write_index()

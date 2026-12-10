@@ -1,14 +1,18 @@
 name: build revenue data
 
-# 月營收 Beat／Miss（規格 docs/revenue-beatmiss.md）。申報期限＝每月 10 日、遇假日順延，
-# 故每月 11–16 日 07:30 台北各跑一次：涵蓋順延與晚報；內容相同時 builder 不重寫檔、不產生 commit。
-# 觸發分工（2026-11-13 起，規格 taiwan-flow-live-v2 docs/revenue-trigger.md）：**主觸發＝taiwan-flow-live-v2 Cloudflare Worker**
-# （cron "13 23 10-15 * *"＝台北每月 11–16 日 07:13，檢查 data/revenue/index.json 的 latest 是否已到上個月，未到即 workflow_dispatch 本檔）；
-# 下方 schedule 保留為**兜底**（GitHub 排程可能延遲數小時或整次跳過），同時是「上個月已產出後」晚報公司與數字更正的唯一重算來源。
+# 月營收 Beat／Miss（規格 docs/revenue-beatmiss.md）。申報期限＝每月 10 日、遇假日順延。
+# **2026-12-10 使用者裁定（docs/revenue-beatmiss.md §8）：每月台北 1–11 日每天跑一次，11 日後全部停止**；
+# 期限前（≤10 日）產出的月檔帶 preliminary=true（初版，已公布家數未達一半也寫）。內容相同時 builder 不重寫檔、不產生 commit。
+# 代價（使用者已知悉）：台北 12 日以後的晚報與數字更正不會自動進當月檔，要補只能手動 workflow_dispatch 帶 months。
+# 觸發分工（規格 taiwan-flow-live-v2 docs/revenue-trigger.md）：**主觸發＝taiwan-flow-live-v2 Cloudflare Worker**
+# （cron "13 23 * * *"＋dayWindow 1–11＝台北每月 1–11 日 07:13，窗內每天 workflow_dispatch 本檔一次）；
+# 下方 schedule 是**兜底**（GitHub 排程可能延遲數小時或整次跳過）。cron 每天都醒，由第一步「台北日期守門」
+# 在台北 12 日以後讓 build／commit 全部跳過（job 結論仍為 success）；守門只擋 schedule 與 push，
+# workflow_dispatch（Worker 觸發與手動補跑）一律放行。
 # 兩邊交錯無害：concurrency group 序列化、內容相同不寫檔。
 on:
   schedule:
-    - cron: "30 23 10-15 * *"   # UTC 10–15 日 23:30 ＝ 台北 11–16 日 07:30
+    - cron: "30 23 * * *"   # 每天 UTC 23:30 ＝ 台北隔日 07:30；台北 12 日以後由 day-gate 步驟擋掉
   workflow_dispatch:
     inputs:
       months:
@@ -37,16 +41,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # 台北日期守門（2026-12-10 裁定）：schedule／push 事件在台北日期 >11 時跳過 build 與 commit。
+      # 用 step output＋if:，不用 continue-on-error（會吞掉真失敗）；被擋時 job 結論仍是 success。
+      - name: Taipei day gate
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          day=$(TZ=Asia/Taipei date +%-d)
+          if { [ "$EVENT" = "schedule" ] || [ "$EVENT" = "push" ]; } && [ "$day" -gt 11 ]; then
+            echo "台北今日為 ${day} 日，超出每月 1–11 日執行窗（2026-12-10 使用者裁定），事件 ${EVENT} 本次跳過。"
+            echo "要補當月晚報／更正請手動 workflow_dispatch 並帶 months。"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "台北今日為 ${day} 日，事件 ${EVENT}，照常執行。"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.gate.outputs.run == 'true'
 
       - uses: actions/setup-python@v7
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
 
       - name: Install deps
+        if: steps.gate.outputs.run == 'true'
         run: pip install -r requirements.txt
 
       - name: Build data/revenue
+        if: steps.gate.outputs.run == 'true'
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           MONTHS: ${{ inputs.months }}
@@ -59,6 +84,7 @@ jobs:
           python src/build_revenue.py $args
 
       - name: Commit and push
+        if: steps.gate.outputs.run == 'true'
         uses: ./.github/actions/commit-data
         with:
           paths: data/revenue

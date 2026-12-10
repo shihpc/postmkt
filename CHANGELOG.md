@@ -3,6 +3,20 @@
 帶日期的變更紀錄從 README「快速接手」搬出集中於此（2026-07-24 起）；
 更早的逐日歷史見 git log。常青的架構／口徑／教訓說明仍在 README。
 
+## 2026-12-10 月營收：每月 1–11 日每日初版、11 日後停止
+
+使用者 2026-12-10 裁定（規格、設計、驗收條件與已知限制 `docs/revenue-beatmiss.md` §8）：
+
+- `src/build_revenue.py`：拿掉五成門檻（`MIN_REPORTED`），可分析家數 ≥1 即寫檔、0 家不寫；payload 新增 `preliminary`
+  （產出當下台北日期 ≤ 營收月份的下個月 10 日＝`true`，純函式 `filing_deadline()`／`is_preliminary()`）；翻轉時照寫檔。
+- `revenue.yml`：cron `30 23 10-15 * *` → `30 23 * * *`；新增第一步台北日期守門，schedule／push 事件且台北日 >11 時跳過其餘步驟
+  （job success、不用 `continue-on-error`），`workflow_dispatch` 不受守門。
+- 月營收 tab：`preliminary === true` 時加「初版：申報期內，每日更新至 M/11」徽章與「初版只含已公布公司…」說明句。
+- 代價（使用者已知悉）：台北 12 日以後的晚報與數字更正不再自動進當月檔（例：10 月檔 11/14 兜底班的 7769 鴻勁 149→150、Miss 13→12
+  這類變動將不會發生），要補只能手動 dispatch 帶 `months`。提早時點無回測依據，標示句不變。
+- taiwan-flow-live-v2 Worker 同批改為台北 1–11 日每天 dispatch（該 repo `docs/revenue-trigger.md` §6）。
+- 測試：`tests/test_revenue.py`（門檻、`preliminary` 邊界、翻轉寫檔、workflow 守門結構）、`tests/test_revenue_frontend.mjs`（徽章出現／不出現、實跑 `revRender`）。
+
 ## 2026-12-09 加權指數支撐／壓力帶產物 `data/tech/taiex.json`
 
 新增 `src/build_techlevels.mjs`（掛在 `diag.yml`）：以技術分析 tab 的同一組純函式、tab 預設參數，每晚把加權指數的支撐與壓力帶寫成檔案，

@@ -179,18 +179,75 @@ def test_fetch_aborts_early_when_failures_exceed_tenth(monkeypatch):
     assert len(calls) == 11                                           # 第 11 檔失敗即中止，不再往下抓
 
 
-def test_main_skips_month_below_half_reported(monkeypatch, tmp_path):
+def _main_env(monkeypatch, tmp_path, today):
     uni = {"lumpy_sectors": [], "sectors": {"甲": [{"code": c, "name": c} for c in ("1", "2", "3")]}}
     (tmp_path / "universe.json").write_text(json.dumps(uni), encoding="utf-8")
     (tmp_path / "expect.json").write_text(json.dumps({"entries": []}), encoding="utf-8")
+    monkeypatch.setattr(br, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(br, "taipei_today", lambda: today)
+
+
+def test_main_writes_preliminary_below_half_and_skips_zero(monkeypatch, tmp_path):
+    # 2026-12-10 裁定：拿掉五成門檻；≥1 家可分析就寫初版，0 家不寫
     full = {k: v for k, v in flat(6).items() if k <= (2026, 10)}
     late = {k: v for k, v in flat(6).items() if k <= (2026, 9)}
-    monkeypatch.setattr(br, "OUT_DIR", tmp_path)
+    _main_env(monkeypatch, tmp_path, dt.date(2026, 11, 3))
+    monkeypatch.setattr(br, "fetch_series", lambda codes, cache=None: ({"1": late, "2": late, "3": late}, []))
+    assert br.main(["--month", "2026-10"]) == 0
+    assert not (tmp_path / "2026-10.json").exists()                    # 0/3 → 不寫檔
+    assert json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))["latest"] is None
     monkeypatch.setattr(br, "fetch_series", lambda codes, cache=None: ({"1": full, "2": late, "3": late}, []))
-    assert br.main(["--month", "2026-10"]) == 0
-    assert not (tmp_path / "2026-10.json").exists()                    # 1/3 已公布 → 不寫檔
-    monkeypatch.setattr(br, "fetch_series", lambda codes, cache=None: ({"1": full, "2": full, "3": late}, []))
-    assert br.main(["--month", "2026-10"]) == 0
+    assert br.main(["--month", "2026-10"]) == 0                        # 1/3（未達五成）→ 照寫初版
     d = json.loads((tmp_path / "2026-10.json").read_text(encoding="utf-8"))
-    assert d["reported_n"] == 2 and "generated_at" in d
+    assert d["reported_n"] == 1 and d["universe_n"] == 3 and d["preliminary"] is True and "generated_at" in d
     assert json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))["latest"] == "2026-10"
+
+
+def test_main_default_month_and_preliminary_flip_rewrites(monkeypatch, tmp_path):
+    full = {k: v for k, v in flat(6).items() if k <= (2026, 10)}
+    monkeypatch.setattr(br, "fetch_series", lambda codes, cache=None: ({"1": full, "2": full, "3": full}, []))
+    _main_env(monkeypatch, tmp_path, dt.date(2026, 11, 10))
+    assert br.main([]) == 0                                            # 預設月＝上個月 2026-10
+    f = tmp_path / "2026-10.json"
+    d1 = json.loads(f.read_text(encoding="utf-8"))
+    assert d1["preliminary"] is True
+    assert br.main([]) == 0                                            # 同日重跑：內容相同不重寫
+    assert json.loads(f.read_text(encoding="utf-8")) == d1
+    _main_env(monkeypatch, tmp_path, dt.date(2026, 11, 11))
+    assert br.main([]) == 0                                            # 資料完全相同，只有 preliminary 翻轉 → 仍寫檔
+    d2 = json.loads(f.read_text(encoding="utf-8"))
+    assert d2["preliminary"] is False
+    assert {k: v for k, v in d2.items() if k not in ("preliminary", "generated_at")} == \
+           {k: v for k, v in d1.items() if k not in ("preliminary", "generated_at")}
+
+
+def test_is_preliminary_boundaries():
+    assert br.filing_deadline(2026, 11) == dt.date(2026, 12, 10)
+    assert br.is_preliminary(2026, 11, dt.date(2026, 12, 1)) is True
+    assert br.is_preliminary(2026, 11, dt.date(2026, 12, 10)) is True   # 10 日含
+    assert br.is_preliminary(2026, 11, dt.date(2026, 12, 11)) is False  # 11 日起不是初版
+    assert br.is_preliminary(2026, 11, dt.date(2027, 1, 5)) is False    # 補跑舊月份
+    # 跨年：12 月營收看隔年 1 月 10 日
+    assert br.filing_deadline(2026, 12) == dt.date(2027, 1, 10)
+    assert br.is_preliminary(2026, 12, dt.date(2027, 1, 10)) is True
+    assert br.is_preliminary(2026, 12, dt.date(2027, 1, 11)) is False
+    assert br.is_preliminary(2026, 12, dt.date(2026, 12, 31)) is True
+
+
+def test_revenue_workflow_day_gate():
+    # 2026-12-10 裁定：每天 cron，第一步台北日期守門只擋 schedule／push；不得用 continue-on-error
+    import yaml
+    y = yaml.safe_load((br.ROOT / ".github" / "workflows" / "revenue.yml").read_text(encoding="utf-8"))
+    on = y.get("on", y.get(True))
+    assert [c["cron"] for c in on["schedule"]] == ["30 23 * * *"]
+    assert "workflow_dispatch" in on and "push" in on
+    steps = y["jobs"]["build"]["steps"]
+    assert steps[0]["id"] == "gate"
+    run = steps[0]["run"]
+    assert "TZ=Asia/Taipei" in run and '-gt 11' in run and '"schedule"' in run and '"push"' in run
+    cond = next(ln for ln in run.splitlines() if ln.strip().startswith("if "))
+    assert "workflow_dispatch" not in cond                               # dispatch 不受守門
+    for s in steps[1:-1]:
+        assert s.get("if") == "steps.gate.outputs.run == 'true'", s
+    assert steps[-1]["if"] == "failure() || cancelled()"
+    assert all("continue-on-error" not in s for s in steps)

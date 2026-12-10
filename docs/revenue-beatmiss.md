@@ -21,6 +21,8 @@
   並列入事後驗證（階段三回測）。
 - 階段三回測結論出來前，不得拿掉「未經回測」標示。
 - **使用者裁定（2026-11-13，看過回測報告後）：選項 A——畫面標示維持「AI 研判，未經回測，非保證」不動。**門檻維持 15／25（使用者未裁示更動，報告亦無更動依據）。回測結果（依預先登錄判準為「有回測支持」，僅限 20 日粗分類）見 `docs/revenue-backtest.md`；標示不因此更動，要改須使用者另行裁定。
+- **使用者裁定（2026-12-10）：每月台北 1–11 日每天產出（未達五成也寫初版，`preliminary:true`），11 日後停止。** 月初提早時點無回測依據
+  （回測進場點在 10 日期限之後），標示句不變。設計與限制見 §8。
 
 ## 2. 資料與口徑
 
@@ -50,9 +52,9 @@
 
 - `data/revenue/<YYYY-MM>.json`（該營收月份一檔）與 `data/revenue/index.json`（`months` 升序＋`latest`）。
 - `generated_at` 只在內容有變時更新（內容相同不重寫檔，避免只有時間戳的 commit）。
-- 排程：每月 11–16 日 07:30 台北各跑一次（`30 23 10-15 * *` UTC）。申報期限是每月 10 日、遇假日順延，
-  連跑數日可涵蓋順延與晚報；未公布的公司列在 `missing`。
-- 防呆：可分析家數（`reported_n`＝已公布且能建立預期的檔數）未達股票池五成不寫該月檔（月初因 push 觸發時不產出殘缺月檔）；抓取失敗超過一成立即中止、不寫檔；
+- 排程：~~每月 11–16 日 07:30 台北各跑一次（`30 23 10-15 * *` UTC）~~ **2026-12-10 起改為每月台北 1–11 日每天一次、11 日後停止（見 §8）**。
+  申報期限是每月 10 日、遇假日順延；未公布的公司列在 `missing`。
+- 防呆：~~可分析家數（`reported_n`＝已公布且能建立預期的檔數）未達股票池五成不寫該月檔~~ **2026-12-10 起改為可分析家數 ≥1 即寫檔（初版，見 §8）、0 家不寫**；抓取失敗超過一成立即中止、不寫檔；
   `missing[].why` 區分「抓取失敗」「當月營收未公布或無資料」「歷史不足，無法建立預期」。
 
 ## 4. 階段一驗收條件
@@ -200,3 +202,48 @@
 7. 報告 `docs/revenue-backtest.md`：設計、資料範圍、結果表、§7.2 判準的判定、門檻敏感度（樣本內＋樣本外）、§7.3 限制、給使用者的裁定選項；
    所有數字都能在 `summary.json` 找到出處。
 8. 不動 `index.html` 與畫面標示；CLAUDE.md／README／CHANGELOG 同步新增的腳本、workflow 與資料檔；CANON 不動。
+
+## 8. 2026-12-10 改版：每月 1–11 日每日初版、11 日後停止
+
+### 8.1 使用者裁定（2026-12-10）
+
+1. **每月台北 1 日到 11 日每天執行**（taiwan-flow-live-v2 Worker 主觸發與本 repo GitHub cron 兜底都是），**台北 12 日以後全部停止**。
+   使用者已被告知代價：11 日後的晚報與數字更正永遠不會自動進當月檔（實例：10 月檔在 11/14 的兜底班仍有變動——7769 鴻勁 149→150、
+   Miss 13→12），仍選擇停在 11 日；要補只能手動 `workflow_dispatch` 帶 `months`。
+2. 已公布家數不到股票池一半也**寫初版**，畫面標已分析 N／M 檔（既有徽章）。
+3. 提早時點**無回測依據**（§7 回測的進場點是 10 日申報期限之後），畫面「AI 研判，未經回測，非保證」不變。
+
+### 8.2 設計
+
+- **後端** `src/build_revenue.py`：拿掉 `MIN_REPORTED`（五成）門檻，改 `MIN_REPORTED_N = 1`——可分析家數 `reported_n ≥ 1` 才寫檔、0 家不寫。
+  payload 新增布林欄位 **`preliminary`**＝產出當下台北日期 ≤ 該營收月份「下個月 10 日」（純函式 `filing_deadline(y, m)`／`is_preliminary(y, m, today)`；
+  例：2026-11 營收，台北 2026-12-10（含）以前產出＝`true`、12-11 起＝`false`；12 月營收看隔年 1 月 10 日）。**不計假日順延**（期限遇假日順延的月份，
+  順延那一兩天產出的檔會標 `false`）。`preliminary` 是內容、不是時戳：`write_if_changed` 只忽略 `generated_at`，所以營收資料沒變、只有 `preliminary`
+  由 `true` 翻成 `false` 時仍會寫檔（11 日那班正常會把初版轉正式）。`preliminary` 只在 `main()` 寫入，`build_month()` 不變（回測腳本不受影響）。
+  `default_month` 不變（1 日＝上個月）。log 在初版時於月份後加「（初版）」。手動帶 `--month` 補跑舊月份時 `preliminary` 依實際產出日判定（通常為 `false`）。
+- **workflow** `.github/workflows/revenue.yml`：cron 改 `30 23 * * *`（每天 UTC 23:30＝台北隔日 07:30）；第一步 **`Taipei day gate`**（`id: gate`）以
+  `TZ=Asia/Taipei date +%-d` 取台北日，**事件為 `schedule` 或 `push` 且台北日 >11** 時印說明並輸出 `run=false`，其後 checkout／setup／install／build／commit
+  全部 `if: steps.gate.outputs.run == 'true'` 跳過，job 結論為 success（不用 `continue-on-error`）。**`workflow_dispatch`（Worker 觸發與手動補跑）不受守門**。
+  Notify failure 維持 `failure() || cancelled()`。
+- **前端**（月營收 tab）：`preliminary === true` 時在「已分析 N／M 檔」徽章旁加「初版：申報期內，每日更新至 M/11」（M＝營收月份的下個月，
+  純函式 `revNextMonthNum()`／`revPrelimText()` 在 `rev-pure` 區段；沿用 `.rev-badge` 中性色、經 `esc()`），說明列另補一句
+  「初版只含已公布公司，摘要與次產業表家數不完整。」（`REV_PRELIM_NOTE`，**只在初版時顯示**）。`preliminary` 不是布林 `true`（含 `false`、缺欄的舊檔、字串 `"true"`）一律不顯示。
+- **Worker**（taiwan-flow-live-v2，規格該 repo `docs/revenue-trigger.md` §6）：`REV_DAY_WINDOW` 改 `{from:1,to:11}`、cron 改 `13 23 * * *`、新增新鮮度模式 `revDaily`
+  （窗內每天都 dispatch，`bkfired` 保證一天一次）。
+
+### 8.3 驗收條件
+
+1. `python -m pytest tests/ -q` 全綠、`ruff check .` 乾淨；`node tests/test_revenue_frontend.mjs` 全過。
+2. `tests/test_revenue.py`：0 家不寫檔、1/3（未達五成）照寫且 `preliminary=true`；`is_preliminary` 邊界（10 日 `true`／11 日 `false`／12 月營收→隔年 1 月 10 日）；
+   資料不變只有 `preliminary` 翻轉時仍寫檔；workflow 守門結構（cron、第一步 gate、其後步驟的 `if:`、無 `continue-on-error`、條件不含 `workflow_dispatch`）。
+3. `tests/test_revenue_frontend.mjs`：徽章文字（11 月→12/11、12 月→1/11）、`true` 才出現、`false`／缺欄／非布林不出現；實跑 `revRender` 驗徽章緊接在「已分析」徽章之後且說明句只在初版出現。
+4. 上線後觀測（未做，需 push 後）：下個月 1 日起 revenue workflow 每天有一次 Worker dispatch 的 run、月檔帶 `preliminary:true`；11 日那班轉 `false`；12 日起 schedule run 只跑守門步驟、結論 success、無 commit。
+
+### 8.4 已知限制
+
+- **11 日後不更正**：台北 12 日以後公布的晚報與數字更正不會自動進當月檔（使用者已知悉並接受）；要補只能手動 `workflow_dispatch` 帶 `months`。
+- **1 日初只有極少家**：月初多數公司尚未公布，初版的分類摘要與次產業年增率只代表已公布的少數公司（次產業表只計本月等四個月份都有值的成分股），家數不完整。
+- **提早無回測**：§7 回測的事件日是 10 日申報期限，月初初版沒有任何回測依據；標示句不變。
+- **期限順延不處理**：`preliminary` 只看「下個月 10 日」，期限遇假日順延時，順延日產出的檔會標正式（`false`），但當時仍可能有公司在期限內未公布。
+- **workflow 守門在 checkout 之前**：守門步驟本身若失敗（極不可能），`Notify failure` 用的本地 composite action 因尚未 checkout 而無法載入、不會開 issue。
+

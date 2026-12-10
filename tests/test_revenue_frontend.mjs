@@ -21,7 +21,8 @@ const sb = { console };
 vm.createContext(sb);
 new vm.Script(pure + `
 Object.assign(this, { REV_LABEL, revLabel, REV_MONTH_RE, REV_GEN_RE, REV_CLS, REV_CLS_SUMMARY, revNum, revGenOk, revIndex, revPickMonth,
-  revMonthOk, revRows, revList, revSectorNames, revFilter, revFmt, revPct, revDir, revThText, revSrcText });`).runInContext(sb);
+  revMonthOk, revRows, revList, revSectorNames, revFilter, revFmt, revPct, revDir, revThText, revSrcText,
+  revNextMonthNum, revPrelimText, REV_PRELIM_NOTE });`).runInContext(sb);
 const S = sb;
 const J = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "revenue_sample.json"), "utf8"));
 
@@ -376,6 +377,54 @@ await okAsync("晚到請求（§6.4）：月份檔完成時只有「仍在本 ta
   // (6) index 失敗：仍在本 tab 要重繪（顯示失敗訊息）
   c = mkCtl(); c.revEnsure(); c.pend["data/revenue/index.json"].rej(new Error("404")); await tick();
   assert.equal(c.renders, 1); assert.ok(c.REV.idxErr);
+});
+
+// ---- 初版徽章（2026-12-10 使用者裁定，規格 §8）----
+ok("revNextMonthNum／revPrelimText：preliminary 須為 true 才出字；M＝下個月（12 月→1）；壞月份不出字", () => {
+  assert.equal(S.revNextMonthNum("2026-11"), 12);
+  assert.equal(S.revNextMonthNum("2026-12"), 1);
+  assert.equal(S.revNextMonthNum("2026-01"), 2);
+  for (const v of ["2026-13", "2026-00", "2026-1", "", null, 202611, "<x>"]) assert.equal(S.revNextMonthNum(v), null, String(v));
+  assert.equal(S.revPrelimText({ month: "2026-11", preliminary: true }), "初版：申報期內，每日更新至 12/11");
+  assert.equal(S.revPrelimText({ month: "2026-12", preliminary: true }), "初版：申報期內，每日更新至 1/11");
+  for (const pv of [false, undefined, null, "true", 1, {}]) assert.equal(S.revPrelimText({ month: "2026-11", preliminary: pv }), "", String(pv));
+  const old = { ...J }; delete old.preliminary;
+  assert.equal(S.revPrelimText(old), "", "缺欄的舊檔不顯示");
+  assert.equal(S.revPrelimText({ month: "bad", preliminary: true }), "");
+  assert.equal(S.revPrelimText(null), "");
+  assert.equal(S.REV_PRELIM_NOTE, "初版只含已公布公司，摘要與次產業表家數不完整。");
+});
+
+// 抽出 revRender 原始碼配假 DOM／子區塊實跑，驗徽章與說明句在畫面上出現／不出現
+const rendSrc = sec.slice(sec.indexOf("function revRender("), sec.indexOf('document.addEventListener("change"'));
+assert.ok(rendSrc.includes("revPrelimText(j)"));
+function renderWith(j){
+  const el = { innerHTML: "" };
+  const c = { console, document: { getElementById: () => el }, revEnsure(){},
+    esc: v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
+    fmtGenTaipei: v => String(v), revTxt: v => (typeof v === "string" && v ? v : "—"),
+    revSummaryHtml: () => "", revSectorHtml: () => "", revStockHtml: () => "" };
+  vm.createContext(c);
+  new vm.Script(pure + `
+const REV = { idx: { months: [${JSON.stringify(j.month)}], latest: ${JSON.stringify(j.month)} }, month: ${JSON.stringify(j.month)}, cache: {}, err: {} };
+REV.cache[REV.month] = ${JSON.stringify(j)};
+${rendSrc}
+revRender();`).runInContext(c);
+  return el.innerHTML;
+}
+ok("revRender：preliminary=true 時徽章緊接在「已分析」之後、說明列補一句；false／缺欄不出現", () => {
+  const base = { ...J }; delete base.preliminary;
+  const hp = renderWith({ ...base, month: "2026-11", preliminary: true });
+  assert.ok(hp.includes('已分析 ' + base.reported_n.toLocaleString("en-US") + '／') , "徽章列存在");
+  assert.ok(/檔<\/span><span class="rev-badge">初版：申報期內，每日更新至 12\/11<\/span>/.test(hp), "初版徽章緊接在已分析徽章旁、中性色 rev-badge");
+  assert.ok(hp.includes('<div class="rev-note">初版只含已公布公司，摘要與次產業表家數不完整。</div>'));
+  for (const v of [{ ...base, month: "2026-11", preliminary: false }, { ...base, month: "2026-11" }, { ...base, month: "2026-11", preliminary: "true" }]){
+    const h = renderWith(v);
+    assert.ok(h.includes("已分析 ") && !h.includes("初版"), JSON.stringify(v.preliminary));
+  }
+  const hd = renderWith({ ...base, month: "2026-12", preliminary: true });
+  assert.ok(hd.includes("每日更新至 1/11"), "12 月營收→1/11");
+  assert.ok(rendSrc.includes('<span class="rev-badge">${esc(prelim)}</span>') && rendSrc.includes("${esc(REV_PRELIM_NOTE)}"), "經 esc()");
 });
 
 console.log(`\n${n} passed`);

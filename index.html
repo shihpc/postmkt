@@ -3500,6 +3500,8 @@ function sentRender(){
 // ②來源欄畫面上去掉網址（revSrcText()，資料檔不改）；③月份改變（下拉／hash rm／hashchange）一律經 revSetMonth()，
 // 分類與次產業篩選退回「全部」，同月份內重繪不重設；④月份檔請求完成時只有「仍在本 tab 且該月份＝目前選定月份」才重繪
 // （資料照樣進快取），index.json 請求完成時只有仍在本 tab 才重繪。
+// **初版（2026-12-10，規格 §8）**：月檔 preliminary===true 時，在「已分析 N／M 檔」徽章旁加「初版：申報期內，每日更新至 M/11」
+// （revPrelimText()，中性色、經 esc），說明列另補 REV_PRELIM_NOTE；不是 true（含缺欄舊檔）一律不顯示。
 const REV_BASE = "data/revenue/";
 const REV = { idx: null, idxErr: null, idxLoading: false, month: null, hashRm: null,
   cache: {}, err: {}, loading: {}, fCls: "all", fSec: "all" };
@@ -3579,6 +3581,19 @@ function revThText(th){
 function revSrcText(v){
   return typeof v === "string" ? v.replace(/https?:\/\/\S*/gi, "").trim() : "";
 }
+// 初版徽章（2026-12-10 使用者裁定，規格 docs/revenue-beatmiss.md §8）：月檔 preliminary 須為布林 true 才顯示，
+// 其餘（false／缺欄的舊檔／非布林）一律不顯示。M＝營收月份的下個月（12 月營收→1）；月份不合白名單回 null。
+function revNextMonthNum(month){
+  if (typeof month !== "string" || !REV_MONTH_RE.test(month)) return null;
+  const mm = +month.slice(5, 7);
+  return mm >= 1 && mm <= 12 ? (mm % 12) + 1 : null;
+}
+function revPrelimText(j){
+  if (!j || typeof j !== "object" || j.preliminary !== true) return "";
+  const n = revNextMonthNum(j.month);
+  return n === null ? "" : `初版：申報期內，每日更新至 ${n}/11`;
+}
+const REV_PRELIM_NOTE = "初版只含已公布公司，摘要與次產業表家數不完整。";
 // ---- rev-pure:end ----
 
 function revLoadMonth(m){
@@ -3697,12 +3712,15 @@ function revRender(){
   const rows = revRows(j), miss = revList(j.missing);
   const lbl = revLabel(j.label);
   const gen = revGenOk(j.generated_at) ? fmtGenTaipei(j.generated_at) : "";
+  const prelim = revPrelimText(j);
   let h = `<div class="rev"><div class="rev-label">${esc(lbl)}</div>${sel}`
     + `<div class="rev-badges"><span class="rev-badge">營收月份 ${esc(m)}</span>`
     + (typeof j.quarter === "string" && j.quarter ? `<span class="rev-badge">${esc(j.quarter)} 季內第 ${revFmt(j.k, 0)} 個月</span>` : "")
     + `<span class="rev-badge">已分析 ${revFmt(j.reported_n, 0)}／${revFmt(j.universe_n, 0)} 檔</span>`
+    + (prelim ? `<span class="rev-badge">${esc(prelim)}</span>` : "")
     + (gen ? `<span class="rev-badge">產出 ${esc(gen)}（台灣）</span>` : `<span class="rev-badge">產出 —</span>`) + `</div>`
-    + `<div class="rev-note">${esc(revThText(j.thresholds))}</div>`;
+    + `<div class="rev-note">${esc(revThText(j.thresholds))}</div>`
+    + (prelim ? `<div class="rev-note">${esc(REV_PRELIM_NOTE)}</div>` : "");
   h += `<div class="rev-miss"><b>未納入分析 ${miss.length} 檔</b>` + (miss.length
     ? "：" + miss.map(x => `<span class="rev-it"><span class="code">${revTxt(x.code)}</span> ${revTxt(x.name)}（${revTxt(x.why)}）</span>`).join("、")
     : "（股票池內各檔皆已公布且可建立預期）") + `</div>`;
