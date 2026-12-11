@@ -219,7 +219,8 @@
 ### Python 管線與產物
 
 - `build_postmkt.py` → `data/postmkt.json`（主資料，五個盤後 tab）。
-- `build_summary.py` → `data/summary/`（AI 彙總自動場；含資料齊全輪詢閘門與假日判斷）。每頁 1 份共 3 份摘要、
+- `build_summary.py` → `data/summary/`（AI 彙總自動場；含資料齊全輪詢閘門與假日判斷）。**2026-12-11 起停用**（使用者
+  2026-12-10 裁定）：`summary.yml` 已刪、Worker 觸發已關，程式與 `data/summary/` 舊檔保留未動，殘留見 `docs/backlog.md`。每頁 1 份共 3 份摘要、
   `MIN_OK_FOR_SYNTH=2` 才彙總、共振強度口徑 N/3；摘要與彙總走 Anthropic Message Batches，逾時或單筆失敗逐筆
   同步回退。
   - **期限**：`batch_deadline(slot, t_start, now=None)` 取 min(場次期限, 全場剩餘預算−同步保留, 距截止點剩餘)；

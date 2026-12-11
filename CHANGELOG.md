@@ -3,6 +3,15 @@
 帶日期的變更紀錄從 README「快速接手」搬出集中於此（2026-07-24 起）；
 更早的逐日歷史見 git log。常青的架構／口徑／教訓說明仍在 README。
 
+## 2026-12-11 停用 AI 彙總自動場（summary.yml）
+
+使用者 2026-12-10 裁定停掉 postmkt AI 彙總、不再用 Anthropic API 計費功能；2026-12-11 確認自動場自 12-08 晚（UTC 22:51）起
+每場失敗，log 為 `Your credit balance is too low to access the Anthropic API`（3 份摘要 batch 與同步重試全失敗）：
+
+- 刪除 `.github/workflows/summary.yml`（兩條 cron 兜底＋workflow_dispatch）。
+- taiwan-flow-live-v2 Worker 同步停用 am／pm summary dispatch 並把 summary-am／summary-pm 移出健檢（該 repo 另一個 PR）。
+- `build_summary.py`、`tests/test_summary_*`、`data/summary/` 舊檔（最後一筆 20261208-pm）與前端讀取處保留未動，殘留見 `docs/backlog.md`。
+
 ## 2026-12-10 月營收：每月 1–11 日每日初版、11 日後停止
 
 使用者 2026-12-10 裁定（規格、設計、驗收條件與已知限制 `docs/revenue-beatmiss.md` §8）：
