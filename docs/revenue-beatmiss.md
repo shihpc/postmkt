@@ -243,6 +243,9 @@
 3. `tests/test_revenue_frontend.mjs`：徽章文字（11 月→12/11、12 月→1/11）、`true` 才出現、`false`／缺欄／非布林不出現；實跑 `revRender` 驗徽章緊接在「已分析」徽章之後且說明句只在初版出現。
 4. 上線後觀測（未做，需 push 後）：下個月 1 日起 revenue workflow 每天有一次 Worker dispatch 的 run、月檔帶 `preliminary:true`；11 日那班轉 `false`；12 日起 schedule run 只跑守門步驟、結論 success、無 commit。
 
+5. 首日實證（2026-12-11）：台北 07:13 Worker dispatch 的 run 48670197257 守門放行、2026-11 月檔 150/150 寫檔（commit `fd0a7ce`，11 日產出＝`preliminary:false`）。
+   第 4 點其餘項目（12 日起 schedule 只跑守門、1 月 1–10 日初版）待 2026-12-12 與 2027-01 觀測。
+
 ### 8.4 已知限制
 
 - **11 日後不更正**：台北 12 日以後公布的晚報與數字更正不會自動進當月檔（使用者已知悉並接受）；要補只能手動 `workflow_dispatch` 帶 `months`。
