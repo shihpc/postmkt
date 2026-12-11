@@ -459,7 +459,7 @@
   3 份，見下）。彙總 SYS 以「跨份共振優先」（N/3 份提及，`index.html` `SUM_SYS_SYNTH`）
   精粹 alpha、給方向預測與進出建議。單份失敗不中止（≥2 份成功才彙總，
   `build_summary.py` `MIN_OK_FOR_SYNTH=2`／`index.html` 手動場同門檻）。手動近 2 次存 localStorage
-  `summary_manual`；自動場由 `build_summary.py`＋`summary.yml`（cron 06:23/22:47 台北觸發——提早＋錯開整點
+  `summary_manual`；**自動場 2026-12-11 起停用（`summary.yml` 已刪，見 CHANGELOG）**；以下為停用前設計：自動場由 `build_summary.py`＋`summary.yml`（cron 06:23/22:47 台北觸發——提早＋錯開整點
   避開 GitHub cron 壅塞（UTC 00:00 整點延遲常達 2-3 小時），由資料齊全輪詢閘門等資料
   **2026-08-29 起：每頁 1 份（共 3 份、≥2 份成功才彙總、共振強度 N/3），自動場摘要與彙總改走
   Message Batches（半價；超時或單筆失敗逐筆同步回退）。費用估依官方現行價（Sonnet 5 \$2/\$10、
@@ -511,7 +511,7 @@
 
 1. **Secret**：repo Settings → Secrets and variables → Actions →
    New repository secret，名稱 `FINMIND_TOKEN`，值填 FinMind API token（Sponsor 方案）。
-   另加 `ANTHROPIC_API_KEY`（Anthropic API key）供彙總分析自動場（`summary.yml`）使用；
+   另加 `ANTHROPIC_API_KEY`（Anthropic API key）供彙總分析自動場（`summary.yml`）使用（**2026-12-11 自動場停用後已不需要**）；
    未設時自動場會失敗、前端顯示「尚無自動產出」，手動一鍵不受影響。
    費用參考：自動雙場 × 約 22 交易日 ≈ NT$350-450/月（摘要用 Sonnet 5、彙總用 Opus 4.8；
    Sonnet 5 介紹價 input $2/output $10 per MTok 至 2026-08-31，之後恢復 $3/$15、月費略升），

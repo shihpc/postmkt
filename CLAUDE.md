@@ -219,7 +219,8 @@
 ### Python 管線與產物
 
 - `build_postmkt.py` → `data/postmkt.json`（主資料，五個盤後 tab）。
-- `build_summary.py` → `data/summary/`（AI 彙總自動場；含資料齊全輪詢閘門與假日判斷）。每頁 1 份共 3 份摘要、
+- `build_summary.py` → `data/summary/`（AI 彙總自動場；含資料齊全輪詢閘門與假日判斷）。**2026-12-11 起停用**（使用者
+  2026-12-10 裁定）：`summary.yml` 已刪、Worker 觸發已關，程式與 `data/summary/` 舊檔保留未動，殘留見 `docs/backlog.md`。每頁 1 份共 3 份摘要、
   `MIN_OK_FOR_SYNTH=2` 才彙總、共振強度口徑 N/3；摘要與彙總走 Anthropic Message Batches，逾時或單筆失敗逐筆
   同步回退。
   - **期限**：`batch_deadline(slot, t_start, now=None)` 取 min(場次期限, 全場剩餘預算−同步保留, 距截止點剩餘)；
@@ -232,7 +233,6 @@
     頂層寫 `us_gate: {expected, got, fresh, waited_sec}`，`fresh=false` 時 `index.json` 該 run 帶
     `us_stale: true`；pm 路徑不讀 us.json。模型素材不變，逾時那場只由前端標示。已知限制：美國假日隔天 am 場
     會白等並被誤標。
-  - `summary.yml` 另有 `workflow_dispatch` 輸入 `no_wait`（跳過資料齊全閘門，測試／補跑用）。
 - `src/build_diag.py` → `data/diag/diag.json`（持股診斷素材庫；cache.json 走 actions/cache 不進 git）。
 - `src/build_mktbal.py` → `data/market_balance_history.json`（大盤餘額）。
 - `src/build_screen.py` → `data/screen/screen.json`（選股：TradingView 初篩＋鉅亨 FactSet 預估 EPS／目標價／
@@ -261,7 +261,7 @@
 
 ### workflows
 
-build／diag／mktbal／summary（各自 cron＋taiwan-flow-live-v2 Worker 哨兵 dispatch）；`revenue.yml`（**2026-12-10 起每月台北
+build／diag／mktbal（各自 cron＋taiwan-flow-live-v2 Worker 哨兵 dispatch；summary 已於 2026-12-11 刪除）；`revenue.yml`（**2026-12-10 起每月台北
 1–11 日每天跑、11 日後停止**（使用者裁定，`docs/revenue-beatmiss.md` §8）：Worker 主觸發台北 1–11 日 07:13 每天 dispatch 一次，
 規格在 `taiwan-flow-live-v2/docs/revenue-trigger.md`；GitHub cron `30 23 * * *` 每天兜底，checkout 之後的 `Taipei day gate` 在
 schedule／push 事件且台北日 >11 時跳過其餘步驟（job success），`workflow_dispatch` 不受守門；**12 日以後的晚報／更正

@@ -3,6 +3,13 @@
 依鐵律第 5 條：範圍外問題記在這裡，不只寫在 PR 說明。每筆寫明來源與登錄日；處理完就刪掉該筆（歷史看 git）。
 「現況未查證」表示該筆抄自既有文件，登錄時沒有重新確認。
 
+## AI 彙總自動場停用的後續（2026-12-11 登錄）
+- 前端仍讀 `data/summary/`：市場總覽「盤勢綜合研判」卡與資料狀態列「自動彙總（近一筆）」會一直顯示 20261208-pm（卡上有日期徽章）；
+  彙總分析 tab 的自動產出歷史同。待使用者 2026-12-10 裁定的「移除手動摘要分析 tab 與社群情緒分類」一併處理。
+- `build_summary.py` 與 `tests/test_summary_*.py` 已無呼叫端，確定不恢復時可刪（`build_postmkt.py`／`src/` 等處的註解引用一併清）。
+- Actions secret `ANTHROPIC_API_KEY` 已無用途，需使用者在 repo Settings 刪除（Claude 無權限）。
+- `shihpc/claude-harness` 的 freshness-watchdog 是否也檢查 `data/summary` 未查證（該 repo 本次未讀）。
+
 ## 技術分析 tab 的後續（2026-11-30 登錄；`docs/tech-levels.md`）
 - 點位檔驗收非阻擋項（commit `61352da`）：`test.yml` 的 paths 未涵蓋 `src/**/*.mjs`（只改產生器不會觸發 CI）；`prevTradingDay` 未檢查行事曆 `years`；`CLAUDE.md` 在該 PR 之前即超過 3 萬位元組上限（粗估），需另案瘦身。
 - 點位檔首跑核對（2026-12-09 登錄；`docs/tech-levels.md` §7）：合併後第一個交易日 `diag.yml` 跑完（約台北 21:10）核對 `data/tech/taiex.json` 的 `date`／`opt`／`foreign`，並與頁面的帶逐檔對照；FinMind 加權指數與 TXO 當日資料若屆時未發布，評估加一班晨間重算。
