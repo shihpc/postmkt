@@ -116,9 +116,9 @@
 - **市場總覽 `overview`**（規格正本 `docs/market-overview.md`）：grep `// ================= 市場總覽 tab`；
   `function ovRender`／`function ovEnsure`／`function ovLoad`；純函式 `ov-pure:begin`～`end`。
   - 盤勢七項（描述性；每項自帶資料日、缺哪項只灰那項）：當日總結、三大法人、外資台指期、市場情緒（沿用
-    `sent-pure`）、大盤餘額、盤勢綜合研判（`data/summary/index.json` 最新一場 `synthesis.text` 的
-    「## 盤勢綜合研判」節經 `mdToHtml`（只呼叫）；徽章 `ovSumBadge`；該場 `us_gate.fresh===false`
-    時顯示 `ovUsGateNote`，「彙總分析」tab 同句）、晨報三件事＋開盤前定位；6、7 標「AI 研判」。
+    `sent-pure`）、大盤餘額、盤勢綜合研判（2026-12-13 起讀 taiwan-stock-news `daily-evening.html`：
+    `ovFetchText` 純文字讀入、`ovEveParse` 抽傾向／相對午報／多空兩欄、全部 `esc()`；徽章 `ovEveBadge`、落後提醒 `ovEveLag`；
+    `ovUsGateNote` 只剩「彙總分析」tab 在用）、晨報三件事＋開盤前定位；6、7 標「AI 研判」。
   - 類股／個股交集：後端 `src/build_overview.py`，**前端只渲染、不重算**。流入側（頂層 `sectors`／`stocks`）＋
     流出側（頂層 `out`；舊檔無 `out` 顯示「尚無資料」），`OV.side` 只存記憶體（`ovSide()`）。清單數以群組計
     （A、B 併「法人資金流」一票）；D 依建置時點可能另列，每日快照以最後一次寫入為準。
@@ -133,7 +133,7 @@
     不寫 storage、持股代號不進 URL／hash／history；個股欄不得放 `stkBtn`／`nameCell`、不得產生連結；
     `data-ovgo="diag"` 鈕只改 `state.tab`。
   - 硬約束：盤勢 1–5 的渲染函式不得出現偏多／偏空／建議等字樣（來源檔自帶文字原樣顯示）；著色只經
-    `sgn()`；出現清單數中性色、不加燈號；數值一律 `ovNum()`；彙總檔名過 `OV_SUMFILE_RE`；CSS `.ov-*`；
+    `sgn()`；出現清單數中性色、不加燈號；數值一律 `ovNum()`；晚報傾向過 `OV_EVE_TAGS` 白名單；CSS `.ov-*`；
     不加 hash key。載入中／失敗／正常與兩側都顯示標示句（`OV_LABEL`／`ovLabel()`）。
   - 測試 `tests/test_overview_frontend.mjs`、`tests/test_overview_build.py`。
 - **籌碼雷達 `chipradar`／社群聲量 `social`**（由 taiwan-flows `radar`、taiwan-stock-news `social` 搬來，
@@ -298,6 +298,7 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 | taiwan-flows | `latest.json`（`pages.sync.sync_buy`／`sync_sell`） | `build_overview.py` |
 | taiwan-stock-news | `data/social/index.json`＋單日檔 | social |
 | taiwan-stock-news | `daily-brief-card.json`（`top3`／`positioning`／`date`） | overview |
+| taiwan-stock-news | `daily-evening.html`（刊頭 `p.dateline`、`#sec-view` 的 `p.bias .tg`／`p.why`、`#sec-plan` 的 h2／`.side` h3／`p.rel`） | overview 卡 6 |
 | taiwan-flow-live-v2 | `data/twse_holidays.json` | 休市行事曆 |
 | taiwan-flow-live-v2 | `data/daysummary/latest.json`（`index`／`breadth`／`subs_top5`／`subs_bot3`／`tone`／`date`） | overview；tech 盤後暫補（`index.tse.val\|hi\|lo\|amt_yi`） |
 | taiwan-flow-live-v2 | `data/intraday/<date>.json`（`date`、`series[].t\|idx`） | tech 盤後暫補的開盤價 |

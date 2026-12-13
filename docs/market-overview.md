@@ -28,7 +28,7 @@
 | 3 | 外資台指期未平倉口數與前一交易日增減 | taiwan-flows 既有產物（實作者挑最小且可靠的檔，文件記下） |
 | 4 | 市場情緒：VIX／Put-Call／小台散戶多空比的最新值與百分位 | `../taiwan-flows/data/sentiment.json`（沿用 `sent-pure`） |
 | 5 | 大盤餘額：融資、借券賣出餘額與異動 | `data/market_balance_history.json` |
-| 6 | 盤勢綜合研判（AI 文字，標 AI 研判） | `data/summary/` 最新一場的 synthesis |
+| 6 | 盤勢綜合研判（AI 文字，標 AI 研判；2026-12-13 起取自每日晚報） | `../taiwan-stock-news/daily-evening.html` |
 | 7 | 晨報今日三件事＋開盤前定位（AI 文字，標 AI 研判） | `../taiwan-stock-news/daily-brief-card.json` |
 
 硬約束：1–5 不得出現偏多／偏空／建議等判斷字樣（來源檔自帶的文字如「氣氛」原樣顯示並標來源）；
@@ -134,7 +134,7 @@ b（個股層）與 C（類股層）同出自 `aetf/diff.json`，分屬兩張表
   未計入但讀得到的來源在來源狀態列以「另列（不計入交集）」列出其項目）。
 - 盤勢第 3 項（外資台指期）定案讀 `../taiwan-flows/data/futures/<YYYYMMDD>.json`（每日約 5KB），日期取 `totals.json` 的最末兩個交易日；
   淨口數＝TX／外資的多方未平倉口數 − 空方未平倉口數（`latest.json` 的 `futures_card` 只有對上月底的增減、沒有前一交易日，故不用）。
-- 盤勢第 6 項取 `data/summary/index.json` 最新一場的 `synthesis.text` 中「## 盤勢綜合研判」一節（`ovSynthSection`），經三站同步碼 `mdToHtml` 顯示（只呼叫）。
+- 盤勢第 6 項（2026-12-13 起，三報收斂第二期）：以純文字讀 taiwan-stock-news `daily-evening.html`（`ovFetchText`，不插入對方 HTML、不執行），純函式 `ovEveParse` 抽刊頭日期／期數／截至時間、`#sec-view` 的 `p.bias` 唯一 `.tg`（白名單五擇一 `OV_EVE_TAGS`）與 `p.why`、`#sec-plan` 的 h2 與兩個 `.side` 的 h3／`p.rel`，全部經 `esc()` 顯示；認不出刊頭日期或傾向就顯示一句話。徽章 `ovEveBadge`（晚報日｜期數｜截至）；晚報日早於 `totals.json` 最末交易日時加一句 `ovEveLag`（當日晚報還沒出刊）。卡內逐字標「AI 研判，未經回測，非保證」與晚報的事後驗證到期日 2027-02-03（裁定登錄在 taiwan-stock-news `docs/evening-report.md` §2）。原本讀 `data/summary/` 的 AI 彙總已於 2026-12-08 後停產、`summary.yml` 已刪。版式守門在對方 `tests/test_daily_evening.py`（section id 不可改名）；本站以實檔 fixture `tests/fixtures/news_daily_evening_20261211.html` 測解析。
 - 程式位置：`index.html` grep `// ================= 市場總覽 tab`；純函式在 `ov-pure:begin`～`end`；測試 `tests/test_overview_frontend.mjs`。
 - 頁頂列出每個來源的資料日與狀態（有效／過期不計／讀取失敗）。
 - `data/overview/latest.json` 讀不到＝交集兩段顯示一句話、盤勢七項照常。

@@ -2136,7 +2136,8 @@ function renderTabs(){
 // 交集表兩側（2026-11-13，規格 §6）：資金流入側（頂層 sectors／stocks）＋資金流出側（頂層 out，舊檔沒有 → 一句「尚無資料」）；
 // 切換狀態只存記憶體 OV.side（預設 "in"；不進網址、不存瀏覽器儲存）。流出側是「資金流出」的現況描述，畫面不寫成操作建議。
 // 盤勢 1–5 為純描述：除來源檔自帶文字（原樣顯示並標來源）外不寫任何多空判斷字樣；著色只用在漲跌與買賣超正負（sgn()）。
-// 盤勢 6、7 為 AI 文字，標「AI 研判」；6 走三站同步碼 mdToHtml（**只呼叫、不修改**）。
+// 盤勢 6、7 為 AI 文字，標「AI 研判」；6 讀 taiwan-stock-news 每日晚報（daily-evening.html，2026-12-13 起取代已停的 AI 彙總），
+// 以純函式 ovEveParse 從固定 section id 抽純文字（不插入對方 HTML、不執行對方 script），一律 esc() 後顯示。
 // 資料全部同源相對路徑（CSP 未改）、**只在切到本 tab 時才抓**（首屏零新增請求）；每支檔 in-flight 去重、失敗記錯不重試。
 // 外來字串一律 esc()；數值一律 ovNum()（typeof number＋isFinite）後格式化，否則「—」；日期先過 OV_DATE_RE。CSS 一律 .ov-* 前綴；不加新 hash key。
 const OV_URLS = {
@@ -2145,16 +2146,14 @@ const OV_URLS = {
   totals: "../taiwan-flows/data/totals.json",
   sent: "../taiwan-flows/data/sentiment.json",
   mktbal: "data/market_balance_history.json",
-  sumidx: "data/summary/index.json",
+  eve: "../taiwan-stock-news/daily-evening.html",
   brief: "../taiwan-stock-news/daily-brief-card.json",
 };
 const OV_FUT_BASE = "../taiwan-flows/data/futures/";   // 外資台指期：逐日小檔（約 5KB），日期取 totals.json 的最末兩個交易日
-const OV_SUM_BASE = "data/summary/";
 const OV = { d: {}, err: {}, loading: {}, side: "in" };
 // ---- ov-pure:begin（純函式，tests/test_overview_frontend.mjs 以 node 抽出來測，勿依賴 DOM）----
 const OV_LABEL = "AI 研判，未經回測，非保證";
 const OV_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const OV_SUMFILE_RE = /^\d{8}-(am|pm)\.json$/;
 const OV_STATUS = { valid: "有效", stale: "過期不計", fail: "讀取失敗", listed: "另列、不計入", excluded: "不納入" };
 function ovNum(v){ return (typeof v === "number" && isFinite(v)) ? v : null; }
 function ovDate(v){ return (typeof v === "string" && OV_DATE_RE.test(v)) ? v : ""; }
@@ -2344,28 +2343,56 @@ function ovUsGateNote(c){
     ? `本場產出時美股資料尚未更新（資料日 ${got}，預期 ${exp}），文中美股數字可能是前一個交易日的。`
     : `本場產出時讀不到美股資料日（預期 ${exp}），文中美股數字可能是前一個交易日的。`;
 }
-// 卡 6 徽章：資料日＋場次＋該場產出時間（台北；fmt＝fmtGenTaipei，由呼叫端傳入以維持純函式）。
-// 產出日與資料日同一天時只寫時分；generated_at 缺或解析不了就不寫產出時間。
-function ovSumBadge(c, fmt){
-  if (!c || typeof c !== "object") return "";
-  const d = ovDate(c.date), slot = c.slot === "am" ? "早場" : c.slot === "pm" ? "晚場" : "";
-  let t = `${d || "—"} ${slot}`.trim();
-  const g = typeof c.generated_at === "string" && !isNaN(Date.parse(c.generated_at)) && typeof fmt === "function" ? String(fmt(c.generated_at)) : "";
-  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(g)) t += `｜產出 ${g.slice(0, 10) === d ? g.slice(11) : g}（台北）`;
-  return t;
+// 卡 6：每日晚報（taiwan-stock-news daily-evening.html）的盤勢綜合研判與期指策略摘要（2026-12-13，規格 docs/market-overview.md §2）。
+// 只抽純文字：刊頭日期／期數／截至時間、#sec-view 的 p.bias 唯一 .tg（白名單五擇一）與 p.why、#sec-plan 的 h2 與兩個 .side 的 h3／p.rel。
+// 版式由 taiwan-stock-news tests/test_daily_evening.py 守門（section id 不可改名）；認不出刊頭日期或傾向就回 null（卡片顯示一句話）。
+const OV_EVE_TAGS = ["偏多", "觀望偏多", "觀望", "觀望偏空", "偏空"];
+const OV_EVE_MAX = 600;   // 單段純文字上限（晚報規範 sec-view ≤300 字；超過截斷，防版式意外）
+const OV_EVE_HTML_MAX = 2000000;
+function ovTxt(h){
+  if (typeof h !== "string") return "";
+  const t = h.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  return t.length > OV_EVE_MAX ? t.slice(0, OV_EVE_MAX) + "…" : t;
 }
-// 彙總分析全文中抽「## 盤勢綜合研判」一節（到下一個 ## 標題或 --- 分隔線為止）；找不到回 ""
-function ovSynthSection(text){
-  if (typeof text !== "string") return "";
-  const lines = text.split("\n");
-  let i = lines.findIndex(l => /^##\s+盤勢綜合研判/.test(l));
-  if (i < 0) return "";
-  const out = [];
-  for (i++; i < lines.length; i++){
-    if (/^##\s/.test(lines[i]) || /^---+\s*$/.test(lines[i])) break;
-    out.push(lines[i]);
+function ovEveSec(html, id){
+  const m = html.match(new RegExp('<section[^>]*\\bid="' + id + '"[^>]*>([\\s\\S]*?)</section>'));
+  return m ? m[1] : "";
+}
+function ovEveParse(html){
+  if (typeof html !== "string" || !html || html.length > OV_EVE_HTML_MAX) return null;
+  const dl = html.match(/<p class="dateline">([\s\S]*?)<\/p>/), dt = dl ? ovTxt(dl[1]) : "";
+  const dm = dt.match(/(\d{4}) 年 (\d{1,2}) 月 (\d{1,2}) 日/);
+  if (!dm) return null;
+  const date = `${dm[1]}-${dm[2].padStart(2, "0")}-${dm[3].padStart(2, "0")}`;
+  if (!OV_DATE_RE.test(date)) return null;
+  const em = dt.match(/第 (\d+) 期/), am = dt.match(/截至台北時間 (\d{1,2}:\d{2})/);
+  const view = ovEveSec(html, "sec-view"), bm = view.match(/<p class="bias">([\s\S]*?)<\/p>/);
+  const tags = bm ? [...bm[1].matchAll(/<span class="tg[^"]*">([\s\S]*?)<\/span>/g)].map(x => ovTxt(x[1])) : [];
+  if (tags.length !== 1 || !OV_EVE_TAGS.includes(tags[0])) return null;
+  const wm = view.match(/<p class="why">([\s\S]*?)<\/p>/);
+  const plan = ovEveSec(html, "sec-plan"), pm = plan.match(/<h2>([\s\S]*?)<\/h2>/);
+  const sides = [];
+  for (const chunk of plan.split('<div class="side">').slice(1)){
+    const hm = chunk.match(/<h3>([\s\S]*?)<\/h3>/), rm = chunk.match(/<p class="rel">([\s\S]*?)<\/p>/);
+    if (!hm) continue;
+    const lm = hm[1].match(/<span class="tg[^"]*">([\s\S]*?)<\/span>/), side = lm ? ovTxt(lm[1]) : "";
+    if (side !== "多單" && side !== "空單") continue;
+    sides.push({ side, head: ovTxt(hm[1].replace(/<span class="tg[^"]*">[\s\S]*?<\/span>/, "")), rel: rm ? ovTxt(rm[1]) : "" });
   }
-  return out.join("\n").trim();
+  return { date, edition: em ? Number(em[1]) : null, asof: am ? am[1] : "", bias: tags[0], why: wm ? ovTxt(wm[1]) : "",
+    planTitle: pm ? ovTxt(pm[1]) : "", sides: sides.slice(0, 2) };
+}
+// 卡 6 徽章文字
+function ovEveBadge(e){
+  if (!e) return "";
+  return `晚報日 ${e.date}` + (e.edition !== null ? `｜第 ${e.edition} 期` : "") + (e.asof ? `｜截至 ${e.asof}` : "");
+}
+// 晚報不是最新交易日那一期時的提醒（lastTrade＝totals.json 最末交易日）；同日或缺值回 ""
+function ovEveLag(e, lastTrade){
+  const d = e ? ovDate(e.date) : "", t = ovDate(lastTrade);
+  if (!d || !t || d >= t) return "";
+  return `${t} 的晚報還沒出刊（交易日約 21:45），以下是 ${d} 那一期的研判。`;
 }
 // 三大法人：totals.json 最末一個交易日，上市＋上櫃合計淨額（億）與外資佔成交比（%）。形狀不合回 null
 function ovTotals(j){
@@ -2440,10 +2467,18 @@ function ovHoldMatch(codes, j){
 }
 // ---- ov-pure:end ----
 
-function ovLoad(key, url, okFn){
+// 每日晚報是 HTML：以純文字讀入（不插入 DOM、不執行），交給 ovEveParse 抽欄位
+async function ovFetchText(url){
+  const buster = FETCH_MODE === "buster";
+  const u = buster ? url + (url.includes("?") ? "&" : "?") + "t=" + Date.now() : url;
+  const r = await fetch(u, buster ? {} : { cache:"no-cache" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.text();
+}
+function ovLoad(key, url, okFn, loader){
   if (OV.d[key] !== undefined || OV.err[key] || OV.loading[key]) return;
   OV.loading[key] = true;
-  loadJSON(url)
+  (loader || loadJSON)(url)
     .then(j => { if (!okFn || okFn(j)) OV.d[key] = j; else OV.err[key] = "shape"; })
     .catch(e => { OV.err[key] = e || "error"; })
     .finally(() => { OV.loading[key] = false; if (state.tab === "overview") render(); });
@@ -2455,16 +2490,14 @@ function ovEnsure(){
   ovLoad("totals", OV_URLS.totals, j => !!ovTotals(j));
   ovLoad("sent", OV_URLS.sent, j => { const r = sentRows(j); return !!(r && r.length); });
   ovLoad("mktbal", OV_URLS.mktbal, j => !!ovMktbal(j));
-  ovLoad("sumidx", OV_URLS.sumidx, j => obj(j) && Array.isArray(j.runs));
+  ovLoad("eve", OV_URLS.eve, t => typeof t === "string" && t.length <= OV_EVE_HTML_MAX, ovFetchText);
   ovLoad("brief", OV_URLS.brief, obj);
-  // 接續請求：外資台指期兩個逐日小檔（日期取 totals 的最末兩個交易日）、最新一場自動彙總檔（檔名過白名單）
+  // 接續請求：外資台指期兩個逐日小檔（日期取 totals 的最末兩個交易日）
   const tt = OV.d.totals ? ovTotals(OV.d.totals) : null;
   if (tt){
     if (ovYmd(tt.date)) ovLoad("fut0", OV_FUT_BASE + ovYmd(tt.date) + ".json", j => !!ovFutOi(j));
     if (ovYmd(tt.prev)) ovLoad("fut1", OV_FUT_BASE + ovYmd(tt.prev) + ".json", j => !!ovFutOi(j));
   }
-  const run = OV.d.sumidx ? OV.d.sumidx.runs.find(r => r && typeof r.file === "string" && OV_SUMFILE_RE.test(r.file)) : null;
-  if (run) ovLoad("sum", OV_SUM_BASE + run.file, obj);
 }
 // 單張卡：標題＋資料日徽章＋內容；key 的檔還沒到＝「載入中…」、失敗＝灰字一句（只灰掉這一項）
 function ovCard(title, key, dateText, body, opt){
@@ -2521,18 +2554,17 @@ function ovMktbalHtml(){
   return ovKv([["融資餘額", ovFmt(m.margin, 1) + " 億" + dl(m.marginD)], ["借券賣出餘額", ovFmt(m.sbl, 1) + " 億" + dl(m.sblD)]])
     + `<div class="ov-note">全市場合計金額（融資源自 FinMind、借券賣出源自 TWSE）；逐日與月底值見「大盤餘額」tab。</div>`;
 }
-function ovSumHtml(){
-  const c = OV.d.sum;
-  if (c === undefined) return `<div class="ov-na">${(OV.err.sum || !OV.d.sumidx.runs.length) ? "尚無自動彙總或讀取失敗" : "載入中…"}</div>`;
-  const sec = ovSynthSection(c.synthesis && c.synthesis.text);
-  if (!sec) return `<div class="ov-na">最新一場彙總沒有「盤勢綜合研判」一節</div>`;
-  const usNote = ovUsGateNote(c);
-  return (usNote ? `<div class="ov-usnote">${esc(usNote)}</div>` : "")
-    + `<div class="ov-md insight-md">${mdToHtml(sec)}</div>`
-    + `<div class="ov-note">AI 研判：取自「彙總分析」自動場的「盤勢綜合研判」一節（多模型彙總之即時研判、未經歷史回測、非保證）；全文見「彙總分析」tab。</div>`;
-}
-function ovSumDate(){
-  return ovSumBadge(OV.d.sum, fmtGenTaipei);
+function ovEveHtml(){
+  const e = ovEveParse(OV.d.eve);
+  if (!e) return `<div class="ov-na">每日晚報的版式認不出來（找不到刊頭日期或盤勢綜合研判），請直接開每日晚報</div>`;
+  const tt = OV.d.totals ? ovTotals(OV.d.totals) : null, lag = ovEveLag(e, tt && tt.date);
+  let h = lag ? `<div class="ov-usnote">${esc(lag)}</div>` : "";
+  h += ovKv([["整體傾向", esc(e.bias)]]);
+  if (e.why) h += `<div class="ov-sub">${esc(e.why)}</div>`;
+  if (e.sides.length) h += `<div class="ov-lbl">${esc(e.planTitle || "期指策略")}</div><ul class="ov-ul">` + e.sides.map(x =>
+    `<li><b>${esc(x.side)}</b>${x.head ? "：" + esc(x.head) : ""}` + (x.rel ? `<div class="ov-sub">${esc(x.rel)}</div>` : "") + `</li>`).join("") + `</ul>`;
+  return h + `<div class="ov-note">AI 研判，未經回測，非保證：取自 taiwan-stock-news 每日晚報（交易日約 21:45 出刊，週末與休市日沿用最近一期）的「盤勢綜合研判」與「期指策略」；`
+    + `事後驗證到期日 2027-02-03。進出價位、停損與個股名單見 <a href="../taiwan-stock-news/#tab=evening" target="_blank" rel="noopener">每日晚報</a>。</div>`;
 }
 function ovBriefHtml(){
   const j = OV.d.brief, t3 = Array.isArray(j.top3) ? j.top3.filter(x => x && typeof x === "object").slice(0, 3) : [],
@@ -2668,7 +2700,7 @@ function ovRender(){
   h += ovCard("3 外資台指期未平倉", "totals", "", ovFutHtml);
   h += ovCard("4 市場情緒", "sent", sr ? "最新列 " + sr[sr.length - 1].date : "", ovSentHtml);
   h += ovCard("5 大盤餘額", "mktbal", mb ? "資料日 " + mb.date : "", ovMktbalHtml);
-  h += ovCard("6 盤勢綜合研判", "sumidx", ovSumDate(), ovSumHtml, { ai: true });
+  h += ovCard("6 盤勢綜合研判（每日晚報）", "eve", ovEveBadge(ovEveParse(OV.d.eve)), ovEveHtml, { ai: true });
   h += ovCard("7 晨報今日三件事＋開盤前定位", "brief", br ? "晨報日 " + (ovDate(br.date) || "—") : "", ovBriefHtml, { ai: true });
   h += `</div>`;
   // 交集兩段：三種狀態（載入中／讀取失敗／正常含部分來源缺）都逐字顯示標示句。
