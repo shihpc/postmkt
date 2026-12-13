@@ -10,8 +10,8 @@ on:
       - "backtest/**"
       - "requirements.txt"
       - ".github/workflows/test.yml"
-      # tests/test_summary_call.py 與 tests/test_summary_model_field.py 會讀 index.html
-      # （SYS prompt 同步、INSIGHT_PRICES 鍵），前端改動也要跑
+      # 多支前端測試（tests/test_*_frontend.*、test_frontend_moved.py、test_pm_retry.py 等）會讀 index.html，
+      # 前端改動也要跑
       - "index.html"
   pull_request:
     paths:
@@ -20,8 +20,8 @@ on:
       - "backtest/**"
       - "requirements.txt"
       - ".github/workflows/test.yml"
-      # tests/test_summary_call.py 與 tests/test_summary_model_field.py 會讀 index.html
-      # （SYS prompt 同步、INSIGHT_PRICES 鍵），前端改動也要跑
+      # 多支前端測試（tests/test_*_frontend.*、test_frontend_moved.py、test_pm_retry.py 等）會讀 index.html，
+      # 前端改動也要跑
       - "index.html"
 
 permissions:

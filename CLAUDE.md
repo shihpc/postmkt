@@ -71,7 +71,8 @@
 
 ### index.html 共用機制
 
-- **21 個 tab** 全部前端，CSS/JS 內嵌。`render()` 分派各 tab；`TABS` 第一個是 `overview`，**預設 tab 是 `insight`**。
+- **19 個 tab** 全部前端，CSS/JS 內嵌。`render()` 分派各 tab；**預設 tab＝`TABS` 第一個 `overview`**（2026-12-13 起；
+  摘要分析 `insight`／彙總分析 `summary` 已移除，舊連結 `#tab=insight|summary` 走白名單退回預設）。
   共用表格框架 `tbl()`（排序／分組表頭／凍結欄／虛擬捲動，sticky 的坑記在 `<style>` 註解；
   選填 opts `sortI`／`sortD`／`tie`，不帶時行為不變）。
 - **hash 路由**：`#tab=&code=&sub=&stock=`，另有只在各自 tab 讀寫的 `rcls`／`rinv`（chipradar）、`sd`（social）、
@@ -94,7 +95,7 @@
   `prevTradingDay`／`holLoad`）。`load()` 末尾非阻塞讀同源 `../taiwan-flow-live-v2/data/twse_holidays.json`
   （首屏多這一支小檔），成功才重繪頂列＋`dates`／`mychg`／`rrgd`。休市日比照週末：`pmStatus`、`dayDiff`
   （`dateStatus`、`myChgDateInfo`）、`rrgdLagDays`。**fail-open**：讀不到／壞檔／`schema` 不是整數 1／`years`
-  無合法年度 → `HOL=null`＝只排週末。不新增判級、不改資料欄位；颱風臨時停市仍會誤報。刻意不改 `twDayList`／
+  無合法年度 → `HOL=null`＝只排週末。不新增判級、不改資料欄位；颱風臨時停市仍會誤報。刻意不改
   `diagNewsFor`／大盤餘額「異動」。同規則在 taiwan-flows／taiwan-backtest 前端與 Worker `parseHolidayCal` 各一份。
   規格正本 `taiwan-flow-live-v2/docs/holiday-calendar.md` §5b；測試 `tests/test_holidays_frontend.mjs`。
 - **持股清單匯出／匯入／清除**：grep `const HOLD_SCHEMA` 起至 `async function holdImportFile` 結尾
@@ -108,17 +109,16 @@
 
 ### 各 tab（錨點／資料／規格正本／硬約束）
 
-共通：新 tab 的資料都是**同源相對路徑、CSP 未改、只在切到該 tab 時才抓**（首屏請求清單不變），in-flight 去重、
+共通：新 tab 的資料都是**同源相對路徑、CSP 未改、只在切到該 tab 時才抓**（首屏請求清單不變；唯市場總覽自 2026-12-13 起是預設 tab，首屏即抓其來源），in-flight 去重、
 失敗記錯不重試、畫面一句話不拋錯；外來字串一律 `esc()`；頂列 stats 清空（頁內自帶資料日）；CSS 各用自己的前綴。
-未立專節的 tab（預設的 `insight`、`screen`、`diag`、`dates`、`rrgd`、`lending`、`broker`、彙總分析、
+未立專節的 tab（`screen`、`diag`、`dates`、`rrgd`、`lending`、`broker`、
 大盤餘額等）口徑見 README.md。
 
 - **市場總覽 `overview`**（規格正本 `docs/market-overview.md`）：grep `// ================= 市場總覽 tab`；
   `function ovRender`／`function ovEnsure`／`function ovLoad`；純函式 `ov-pure:begin`～`end`。
   - 盤勢七項（描述性；每項自帶資料日、缺哪項只灰那項）：當日總結、三大法人、外資台指期、市場情緒（沿用
     `sent-pure`）、大盤餘額、盤勢綜合研判（2026-12-13 起讀 taiwan-stock-news `daily-evening.html`：
-    `ovFetchText` 純文字讀入、`ovEveParse` 抽傾向／相對午報／多空兩欄、全部 `esc()`；徽章 `ovEveBadge`、落後提醒 `ovEveLag`；
-    `ovUsGateNote` 只剩「彙總分析」tab 在用）、晨報三件事＋開盤前定位；6、7 標「AI 研判」。
+    `ovFetchText` 純文字讀入、`ovEveParse` 抽傾向／相對午報／多空兩欄、全部 `esc()`；徽章 `ovEveBadge`、落後提醒 `ovEveLag`）、晨報三件事＋開盤前定位；6、7 標「AI 研判」。
   - 類股／個股交集：後端 `src/build_overview.py`，**前端只渲染、不重算**。流入側（頂層 `sectors`／`stocks`）＋
     流出側（頂層 `out`；舊檔無 `out` 顯示「尚無資料」），`OV.side` 只存記憶體（`ovSide()`）。清單數以群組計
     （A、B 併「法人資金流」一票）；D 依建置時點可能另列，每日快照以最後一次寫入為準。
@@ -173,8 +173,7 @@
   - **追蹤名單**（`docs/pick2-score.md` §7）：自動選入＝台股總分 ≥80 且有值項 ≥9，無自動移出；後端
     `src/build_pick2.py` 的 `pk2Score` 移植與 JS **逐位相同**（四捨五入 `js_round`，不可用 Python `round()`）。
     前端 grep `// ---- 追蹤名單`／`function pk2TrackHtml`／`async function pk2UserWrite`：以記憶體 `CRED.gh`
-    對 Contents API 寫 `data/pick2/user.json`（帶 sha、409 重試、壞檔拒寫；PAT 只進 header；三站同步碼
-    `ghSaveAnalysis` 未動）。
+    對 Contents API 寫 `data/pick2/user.json`（帶 sha、409 重試、壞檔拒寫；PAT 只進 header）。
   - 硬約束：除多空總分外不新增判級／燈號／紅綠訊號，總分欄中性色；漲跌著色只用在今日漲跌％／5日／20日
     （`sgn()`）；免責句 `PK2_DISCLAIMER` 逐字固定；頁頂列各資料源各自的資料日；表格在 `.tblbox` 內橫捲、未藏欄；
     CSS `.pk2-*`；不加 hash key。
@@ -219,20 +218,8 @@
 ### Python 管線與產物
 
 - `build_postmkt.py` → `data/postmkt.json`（主資料，五個盤後 tab）。
-- `build_summary.py` → `data/summary/`（AI 彙總自動場；含資料齊全輪詢閘門與假日判斷）。**2026-12-11 起停用**（使用者
-  2026-12-10 裁定）：`summary.yml` 已刪、Worker 觸發已關，程式與 `data/summary/` 舊檔保留未動，殘留見 `docs/backlog.md`。每頁 1 份共 3 份摘要、
-  `MIN_OK_FOR_SYNTH=2` 才彙總、共振強度口徑 N/3；摘要與彙總走 Anthropic Message Batches，逾時或單筆失敗逐筆
-  同步回退。
-  - **期限**：`batch_deadline(slot, t_start, now=None)` 取 min(場次期限, 全場剩餘預算−同步保留, 距截止點剩餘)；
-    pm 綁牌鐘 `PM_BATCH_CUTOFF_HM`（台北 23:00，是餘裕的選擇、不是量出來的最適值），`BATCH_DEADLINE_SEC["pm"]`
-    只是上界；am 固定 25 分、刻意不掛牌鐘。場次期限與牌鐘都是 per-slot、摘要與彙總共用。**調整前先看幾天
-    `-pm.json` 的 `via` 欄**（`sync`＝batch 沒趕上）；依據寫在 `BATCH_DEADLINE_SEC` 上方註解。
-  - **am 場美股新鮮度**：閘門第二階段（軟等、最多 60 分、逾時照跑）判準＝us.json 的 `date` ≥ 最近預期美股交易日
-    （grep `def us_is_fresh`／`def last_expected_us_trading_date`；後者是 taiwan-flow-live-v2 Worker
-    `lastExpectedUsTradingDate` 的 Python 移植，**兩處要同步**，`tests/test_summary_us_gate.py`）。am 場 JSON
-    頂層寫 `us_gate: {expected, got, fresh, waited_sec}`，`fresh=false` 時 `index.json` 該 run 帶
-    `us_stale: true`；pm 路徑不讀 us.json。模型素材不變，逾時那場只由前端標示。已知限制：美國假日隔天 am 場
-    會白等並被誤標。
+- `build_summary.py`（AI 彙總自動場）2026-12-11 停跑、2026-12-13 刪除（含 `tests/test_summary_*.py`）；`data/summary/` 舊檔留存，
+  前端已不讀（`docs/backlog.md`）。
 - `src/build_diag.py` → `data/diag/diag.json`（持股診斷素材庫；cache.json 走 actions/cache 不進 git）。
 - `src/build_mktbal.py` → `data/market_balance_history.json`（大盤餘額）。
 - `src/build_screen.py` → `data/screen/screen.json`（選股：TradingView 初篩＋鉅亨 FactSet 預估 EPS／目標價／
@@ -323,22 +310,21 @@ commit／push 與失敗告警在 `.github/actions/` composite。
    解除（README「已知教訓」）。不要為了加速拿掉。
 2. **跨站同步碼**：
    - **三站逐字同步**（postmkt／taiwan-flow-live-v2／taiwan-stock-news）：`callClaude`／`mdToHtml`／
-     `linkifyStocks`／`ghSaveAnalysis`／`sumCtx*`（gather）；費用估算 `insightCostText`／`INSIGHT_PRICES`／`USD_TWD`（grep
-     `// ---- 本次費用估算`）。改動需三站同步（`claude-harness/tools/check_sync.py` 每日比對）。
-   - **Python 移植副本**：`build_summary.py` 的 `gather_*` 移植自 index.html gather。SYS prompt 唯一事實來源＝index.html `SUM_SYS_POSTMKT`，`build_summary.py SYS_POSTMKT` 需逐字同步。
-     `saveAnalysisCloud` 亦三站同步改。
+     `linkifyStocks`；費用估算 `insightCostText`／`INSIGHT_PRICES`／`USD_TWD`（grep `// ---- 本次費用估算`）。本站只剩
+     持股診斷 AI 解讀在用。改動需三站同步（`claude-harness/tools/check_sync.py` 每日比對）。`ghSaveAnalysis`／
+     `saveAnalysisCloud`／`sumCtx*`／`insightGatherContext`／`SUM_SYS_*` 已隨摘要／彙總分析 tab 自本站移除（2026-12-13）；
+     taiwan-flow-live-v2 與 taiwan-stock-news 仍有各自的摘要分析 tab 副本，另案移除中。
    - **四站同步但非逐字**（上列三站＋taiwan-flows；入口站沒有）：`loadSiteVer()`＋footer `#siteVer`（grep
      `async function loadSiteVer`／`id="siteVer"`）。刻意不同：各站打自己 repo 的 commits 端點；sessionStorage key
      各站獨立（本站 `pm_site_ver`）；本站時間走 `fmtGenTaipei`。依賴 `api.github.com/repos/shihpc/<repo>/commits/main`
      （免金鑰、有 IP 限流，失敗靜默隱藏版本列）。改行為四站一起改，不強求逐字。
    - **四站同一套但不要求逐字**：前端憑證區段（見第 6 條）。
-3. **lending 衍生欄重建公式三處一致**：`postmkt.json` 的 `lending.rows` 只存基礎量＋px，衍生欄由 `index.html
-   augmentLending()` 與 `build_summary.py _augment_lending()` 重建，改公式要同步（有 parity 測試）。
+3. **lending 衍生欄重建公式**：`postmkt.json` 的 `lending.rows` 只存基礎量＋px，衍生欄由 `index.html
+   augmentLending()` 重建，須與原後端公式一致（原 `build_summary.py` 副本與 parity 測試 2026-12-13 隨檔刪除）。
 4. **XSS**：innerHTML 拼字串一律過 `esc()`；CSP meta（grep `Content-Security-Policy`）的 `connect-src` 白名單在
    新增資料源時要同步。
-5. **日期閘門**：`slot_trading_day`／`news_fresh`／`is_twse_holiday` 的跨午夜與民國年邏輯都是修過的生產事故，
-   改動前先看 `tests/test_summary_gates.py`。
-6. **金鑰**：`FINMIND_TOKEN`／`ANTHROPIC_API_KEY` 走 Actions secret。**前端金鑰存瀏覽器密碼管理器，不存
+5. （原「日期閘門」屬 `build_summary.py`，2026-12-13 隨檔刪除；編號保留，他處引用「約定 6」。）
+6. **金鑰**：`FINMIND_TOKEN` 走 Actions secret（`ANTHROPIC_API_KEY` 已無使用者，待刪見 backlog）。**前端金鑰存瀏覽器密碼管理器，不存
    localStorage**（本節是家族正本；使用者 2026-10-01 裁定）：
    - 四站（postmkt／taiwan-flow-live-v2／taiwan-stock-news／taiwan-flows）同一套，grep `// ---------- 前端憑證`
      起至 `// ---------- 前端憑證結束`；行為改一站要四站一起改，且四站＋入口站須同批上線。
@@ -354,8 +340,8 @@ commit／push 與失敗告警在 `.github/actions/` composite。
      （taiwan-flows）、入口站密碼門 `hub`。
    - 「只在本分頁記住」預設不勾，勾了才寫 sessionStorage `cred_tab_<kind>`。**任何路徑都不得把金鑰 `setItem` 進
      localStorage**；值不進 DOM 屬性、URL、hash。
-   - `anthKey()`／`ghToken()`／`fmToken()` 保留原名、改讀 `CRED`（逐字同步碼位元組不變）。PAT 未載入時
-     `saveAnalysisCloud` 記 `cloud="nokey"`。
+   - `anthKey()`／`ghToken()`／`fmToken()` 保留原名、改讀 `CRED`。Anthropic 表單 2026-12-13 起在持股診斷
+     （`function diagAIKeyHtml`，開合存 `state.diagAIKeyOpen`）；GitHub PAT 表單在選股二追蹤名單。
    - 舊 localStorage key `anthropic_key`／`gh_token`／`fm_token`／`tf_gh_token` 不讀作金鑰；`credInit()` 載入即
      無條件 `removeItem`（`credLegacyPurge()`），只刪不寫，其他 key 不動。`tflive2_usw_sync` 不搬。
    - 換瀏覽器或改表單結構需重新實機確認。
@@ -369,11 +355,11 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 ```bash
 python -m pytest tests/ -q        # 離線單元測試（免 token/網路）
 python src/build_diag.py --sample # diag 管線本地驗證（免 token）
-python -m http.server 8000        # 前端本機驗證；慣例＝21 個 tab 逐一點擊 console 零 error
+python -m http.server 8000        # 前端本機驗證；慣例＝19 個 tab 逐一點擊 console 零 error
 ruff check .                      # lint（設定在 pyproject.toml）
 ```
 
-改前端後務必實測 21 tab 零 console error；改 gather／SYS 後記得跨站同步檢查。`.mjs` 測試由 pytest 代跑
+改前端後務必實測 19 tab 零 console error。`.mjs` 測試由 pytest 代跑
 （chipradar 由 `tests/test_frontend_moved.py`，其餘由同名 `.py`）。
 
 **手機驗收條件**：375／390／1280 三寬度下

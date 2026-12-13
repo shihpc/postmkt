@@ -141,10 +141,10 @@ assert.ok(secStart > 0 && secEnd > secStart, "找不到月營收 tab 區段");
 assert.ok(secStart > html.indexOf("// ================= 市場情緒 tab"), "月營收區段須接在市場情緒之後");
 const sec = html.slice(secStart, secEnd);
 
-ok("tab 順序：revenue 排在 sentiment 之後、dates 之前；共 20 個（2026-11-12 加市場總覽 overview）", () => {
+ok("tab 順序：revenue 排在 sentiment 之後、dates 之前；共 19 個（2026-11-12 加市場總覽 overview、11-30 加技術分析；12-13 移除摘要分析／彙總分析）", () => {
   const body = html.slice(html.indexOf("const TABS = ["), html.indexOf("];", html.indexOf("const TABS = [")));
   const tabs = [...body.matchAll(/\["([a-z0-9]+)","([^"]+)"\]/g)].map(m => [m[1], m[2]]);
-  assert.equal(tabs.length, 21);
+  assert.equal(tabs.length, 19);
   assert.deepEqual(tabs.slice(-4), [["sentiment", "市場情緒"], ["revenue", "月營收"], ["tech", "技術分析"], ["dates", "日期"]]);
   const sub = html.match(/^\s*revenue:"([^"]*)",/m);
   assert.ok(sub && sub[1].includes("AI 研判，未經回測，非保證"), "SUBS.revenue 須帶標示句");

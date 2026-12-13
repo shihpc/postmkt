@@ -122,7 +122,7 @@ def H():
         _pick_func(s, "parseHash"), _pick_func(s, "currentHash"),
     ])
     stub = ("const location = {hash:''}; const BK_RES = {};"
-            "const state = {tab:'insight', oddSub:'intraday', bkSub:'branch', openLend:null, diagOpen:null, stkOpen:null};"
+            "const state = {tab:'overview', oddSub:'intraday', bkSub:'branch', openLend:null, diagOpen:null, stkOpen:null};"
             "const CR = {rcls:'exchange', rinv:'total'}; const SOCIAL = {days:null, date:null, hashSd:null};"
             "const REV = {idx:null, month:null, hashRm:null};")
     out = subprocess.run([_node(), "-e", stub + "\n" + src + "\n" + HASH_HARNESS],
@@ -134,7 +134,10 @@ def H():
 def test_hash_tabs_include_moved(H):
     # 2026-09-29 加市場情緒 sentiment（排在 social 之後、dates 之前）；2026-10-14 加選股二 pick2；
     # 2026-11-12 加月營收 revenue（排在 sentiment 之後、dates 之前）
-    assert len(H["tabs"]) == 21   # 2026-11-12 加市場總覽 overview（排在最前，預設 tab 仍是 insight）；2026-11-30 加技術分析 tech（revenue 之後、dates 之前）
+    # 2026-11-12 加市場總覽 overview（排在最前）；2026-11-30 加技術分析 tech（revenue 之後、dates 之前）；
+    # 2026-12-13 移除摘要分析 insight／彙總分析 summary，overview 改為預設 tab
+    assert len(H["tabs"]) == 19
+    assert "insight" not in H["tabs"] and "summary" not in H["tabs"]
     assert H["tabs"][0] == "overview"
     assert H["tabs"][H["tabs"].index("screen") + 1] == "pick2"   # 選股二排在選股之後
     assert H["tabs"][-6:] == ["chipradar", "social", "sentiment", "revenue", "tech", "dates"]

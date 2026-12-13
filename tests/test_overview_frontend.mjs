@@ -12,7 +12,7 @@ assert.ok(html.indexOf(B) > 0 && html.indexOf(E) > html.indexOf(B), "找不到 o
 const pure = html.slice(html.indexOf(B), html.indexOf(E));
 const sb = { console };
 vm.createContext(sb);
-new vm.Script(pure + "\nglobalThis.S = { OV_LABEL, OV_STATUS, OV_EVE_TAGS, ovTxt, ovEveParse, ovEveBadge, ovEveLag, ovNum, ovDate, ovFmt, ovSigned, ovLabel, ovShapeOk, ovSide, OV_SIDES, ovSources, ovRows, ovUsGateNote, ovTotals, ovFutOi, ovMktbal, ovYmd, ovHoldLayer, ovHoldMatch, OV_TOP_N, ovShort, ovMetrics, ovVal, ovVals, ovMd, ovPx, ovEntry, ovIx, ovTop, ovSkipLines, ovDShort, ovRankText };").runInContext(sb);
+new vm.Script(pure + "\nglobalThis.S = { OV_LABEL, OV_STATUS, OV_EVE_TAGS, ovTxt, ovEveParse, ovEveBadge, ovEveLag, ovNum, ovDate, ovFmt, ovSigned, ovLabel, ovShapeOk, ovSide, OV_SIDES, ovSources, ovRows, ovTotals, ovFutOi, ovMktbal, ovYmd, ovHoldLayer, ovHoldMatch, OV_TOP_N, ovShort, ovMetrics, ovVal, ovVals, ovMd, ovPx, ovEntry, ovIx, ovTop, ovSkipLines, ovDShort, ovRankText };").runInContext(sb);
 const S = sb.S;
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -107,12 +107,13 @@ ok("index.html 內嵌 script 整段可編譯", () => {
 const secStart = html.indexOf("// ================= 市場總覽 tab"), secEnd = html.indexOf("// ================= 籌碼雷達 tab");
 assert.ok(secStart > 0 && secEnd > secStart, "找不到市場總覽 tab 區段");
 const sec = html.slice(secStart, secEnd);
-ok("TABS：overview 排第一、共 20 個；預設 tab 仍是 insight；SUBS.overview 帶標示句", () => {
+ok("TABS：overview 排第一、共 19 個且是預設 tab（2026-12-13 移除摘要分析／彙總分析）；SUBS.overview 帶標示句", () => {
   const body = html.slice(html.indexOf("const TABS = ["), html.indexOf("];", html.indexOf("const TABS = [")));
   const tabs = [...body.matchAll(/\["([a-z0-9]+)","([^"]+)"\]/g)].map(m => [m[1], m[2]]);
-  assert.equal(tabs.length, 21);
+  assert.equal(tabs.length, 19);
   assert.deepEqual(tabs[0], ["overview", "市場總覽"]);
-  assert.ok(/const state = \{ tab:"insight",/.test(html), "預設 tab 不得改變");
+  assert.ok(/const state = \{ tab:"overview",/.test(html), "預設 tab 是 overview");
+  assert.ok(!tabs.some(t => t[0] === "insight" || t[0] === "summary"), "摘要分析／彙總分析 tab 已移除");
   const sub = html.match(/^\s*overview:"([^"]*)",/m);
   assert.ok(sub && sub[1].includes("AI 研判，未經回測，非保證"));
 });
@@ -295,17 +296,6 @@ ok("持股對照（讀碼）：沿用 diagHoldings()＋HOLD_CODE_RE；零請求�
   // 外來字串與持股字串都經 esc()
   for (const w of ["esc(r.code)", "esc(r.name)", "esc(a.join(", "esc(s.id)", "esc(s.name)", "esc(m.date"]) assert.ok(hh.includes(w), w);
 });
-// ---- 2026-11-18：卡 6 徽章帶產出時間＋美股資料日未達預期的說明句 ----
-const fmtTpe = x => { const t = Date.parse(x); return isNaN(t) ? String(x || "").slice(0, 16).replace("T", " ") : new Date(t).toLocaleString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 16); };
-ok("ovUsGateNote：us_gate.fresh===false 才出說明句；舊場次／pm 場／形狀不合一律空字串", () => {
-  const run = { date: "2026-11-18", slot: "am", us_gate: { expected: "2026-11-17", got: "2026-11-16", fresh: false, waited_sec: 3600 } };
-  assert.equal(S.ovUsGateNote(run), "本場產出時美股資料尚未更新（資料日 2026-11-16，預期 2026-11-17），文中美股數字可能是前一個交易日的。");
-  assert.equal(S.ovUsGateNote({ us_gate: { expected: "2026-11-17", got: null, fresh: false } }), "本場產出時讀不到美股資料日（預期 2026-11-17），文中美股數字可能是前一個交易日的。");
-  assert.equal(S.ovUsGateNote({ us_gate: { expected: "2026-11-17", got: "<img src=x>", fresh: false } }), "本場產出時讀不到美股資料日（預期 2026-11-17），文中美股數字可能是前一個交易日的。");   // 外來字串不過日期白名單就不進句子
-  for (const c of [null, undefined, "x", {}, { us_gate: null }, { us_gate: "x" }, { us_gate: { expected: "2026-11-17", got: "2026-11-17", fresh: true } },
-    { us_gate: { expected: "2026-11-17", got: "2026-11-16" } }, { us_gate: { expected: "2026-11-17", got: "2026-11-16", fresh: 0 } },
-    { us_gate: { expected: "<b>", got: "2026-11-16", fresh: false } }, { us_gate: { got: "2026-11-16", fresh: false } }]) assert.equal(S.ovUsGateNote(c), "");
-});
 // ---- 2026-12-13：卡 6 改讀 taiwan-stock-news 每日晚報（daily-evening.html），取代已停的 AI 彙總 ----
 const EVE = fs.readFileSync(path.join(ROOT, "tests", "fixtures", "news_daily_evening_20261211.html"), "utf8");   // 2026-12-11 第 2 期實檔
 ok("ovEveParse：實檔抽出日期／期數／截至時間／傾向／相對午報與依據／多空兩欄", () => {
@@ -346,7 +336,7 @@ ok("ovEveBadge／ovEveLag：徽章；晚報日早於最末交易日才出提醒�
   assert.equal(S.ovEveLag(e, "2026-12-11"), ""); assert.equal(S.ovEveLag(e, "2026-12-10"), "");
   assert.equal(S.ovEveLag(e, "<b>"), ""); assert.equal(S.ovEveLag(null, "2026-12-14"), ""); assert.equal(S.ovEveLag(e, undefined), "");
 });
-ok("卡 6（讀碼）：讀每日晚報（純文字讀入、不插入對方 HTML）；外來字串全經 esc()；不再讀 data/summary；彙總分析 tab 的 us_gate 說明照舊", () => {
+ok("卡 6（讀碼）：讀每日晚報（純文字讀入、不插入對方 HTML）；外來字串全經 esc()；全站不再讀 data/summary", () => {
   assert.ok(html.includes('eve: "../taiwan-stock-news/daily-evening.html",'));
   assert.ok(html.includes('ovLoad("eve", OV_URLS.eve, t => typeof t === "string" && t.length <= OV_EVE_HTML_MAX, ovFetchText);'));
   assert.ok(html.includes('h += ovCard("6 盤勢綜合研判（每日晚報）", "eve", ovEveBadge(ovEveParse(OV.d.eve)), ovEveHtml, { ai: true });'));
@@ -360,10 +350,8 @@ ok("卡 6（讀碼）：讀每日晚報（純文字讀入、不插入對方 HTML
   const ft = html.slice(html.indexOf("async function ovFetchText("), html.indexOf("function ovLoad("));
   assert.ok(ft.includes("return r.text();") && ft.includes('cache:"no-cache"'));
   assert.ok(html.includes("+ (OV.d[key] !== undefined && dateText ? `<span class=\"ov-date\">${esc(dateText)}</span>` : \"\")"), "徽章文字經 esc()");
-  const sh = html.slice(html.indexOf("function summaryHtml("), html.indexOf("// ---------- 雲端歷史"));
-  assert.ok(sh.includes('if (usNote) h += `<div class="ov-usnote">${esc(usNote)}</div>`;'));
+  assert.ok(!/data\/summary\//.test(html.replace(/^\s*\/\/.*$/gm, "")), "全站（註解除外）不再讀 data/summary/");
   assert.equal(html.split("function mdToHtml(").length - 1, 1);
-  for (const w of ["偏多", "偏空", "建議", "警告", "錯誤"]) assert.ok(!pure.slice(pure.indexOf("function ovUsGateNote("), pure.indexOf("// 卡 6：每日晚報")).replace(/^\s*\/\/.*$/gm, "").includes(w), w);
 });
 
 // ====================== §8：交集表顯示各來源的實際數值、個股收盤與漲跌、各來源前幾名、說明收合（2026-11-28） ======================

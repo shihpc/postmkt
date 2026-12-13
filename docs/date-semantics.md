@@ -37,7 +37,7 @@
 > **2026-11-18 事故**：當日 06:37–06:58 三版 us.json 的 24 列中只有 1 列是 11-17、其餘 23 列（含費半、台積電 ADR）仍是 11-16，
 > 頂層 `date` 卻是 `2026-11-17`（max 口徑）。本站早場彙總 `20261118-am` 因此把 11-16 的數字寫成「隔夜美股（11/17）」。
 > 上游改眾數後，「多數列還沒到」時 `date` 會停在舊日。**判斷美股資料新不新，一律比 `date` 與最近預期美股交易日，不看 `generated_at`**
-> （本站 `build_summary.py` 的 `us_is_fresh()`／`last_expected_us_trading_date()`，後者是 Worker `lastExpectedUsTradingDate` 的移植）。
+> （Worker `lastExpectedUsTradingDate`；本站原有的 Python 移植隨 `build_summary.py` 於 2026-12-13 刪除）。
 > 眾數口徑以上游 PR 實際合併為準；本站閘門只依賴「`date` 是 `YYYY-MM-DD` 的美股資料日」，不依賴它怎麼算。
 
 ### data/aetf/latest.json（主動 ETF 每日快照）
@@ -160,7 +160,9 @@
 > **休市定格**＝週末或行事曆休市日，且資料日為上一交易日；**延遲**＝平日 22:30 後資料日仍非今日、或落後逾一個交易日；
 > **查詢失敗（未知）**＝檔案載入失敗（不知道好壞，非資料異常）。首屏只讀檔頭 4KB（Range）取這兩欄，全檔懶載後以全檔為準。
 
-### data/summary/YYYYMMDD-{am|pm}.json（自動彙總產出）
+### data/summary/YYYYMMDD-{am|pm}.json（自動彙總產出；已停產）
+> 產生它的 `build_summary.py` 於 2026-12-11 停跑、2026-12-13 刪除，前端也不再讀；舊檔留在 repo，下表僅供查閱舊檔。
+
 | 欄位 | 語意 | 時區 | 粒度 |
 |------|------|------|------|
 | `generated_at` | 產出時刻 | 台北 +08:00（`taipei_now`） | 時刻 |

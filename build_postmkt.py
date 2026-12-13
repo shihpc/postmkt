@@ -333,8 +333,8 @@ def build_lending(date: str, lend_rows: list, margin_rows: list, short_rows: lis
 
         # 瘦身（2026-07-24）：市值/金額衍生欄（*_mv_chg、*_net、plat_total*、short_total*、
         # foreign_shares_mv 等）不再落地——一律可由「基礎量 × px（當日收盤價）」重建，
-        # 由消費端現算：前端 index.html augmentLending()、摘要管線 build_summary.py
-        # _augment_lending()，公式必須與原後端版一致。由捨入後基礎量重建與原值最多差
+        # 由消費端現算：前端 index.html augmentLending()（原另有摘要管線一份，2026-12-13 隨該管線刪除），
+        # 公式必須與原後端版一致。由捨入後基礎量重建與原值最多差
         # ±0.5張×px（千元級），遠小於顯示精度（億、1-2位小數）。省 ~0.8MB/2.4MB。
         # sys_mv/otc_mv 例外保留：TWSE 官方市值欄（官方收盤口徑），非本管線推算。
         row = {
@@ -414,8 +414,8 @@ def build_lending(date: str, lend_rows: list, margin_rows: list, short_rows: lis
     # `r.get("stock_id")` 建鍵且**無預設值**，上游任一列缺 stock_id 就會讓 codes 混進 None，
     # 主鍵並列時 str 與 None 相比會拋 TypeError（單鍵版不會炸，是次鍵引進的新當機路徑）。
     # 對正常資料排序語意逐位不變。守門測試 test_build_lending_sort_tolerates_none_code。
-    # 對消費端無影響：三處衍生欄公式（index.html augmentLending()／build_summary.py
-    # _augment_lending()／已下線的舊後端版）都是逐列就地計算，不讀前後列、不依賴列序。
+    # 對消費端無影響：衍生欄公式（index.html augmentLending()；舊後端版與摘要管線版皆已下線）
+    # 都是逐列就地計算，不讀前後列、不依賴列序。
     rows_out.sort(key=lambda x: (-(x["sys_bal"] + x["otc_bal"]), x["c"] or ""))
     # 不截斷到TOP_N：Table1的定位是「查任一檔股票」，完整清單要留給搜尋功能查詢
     # 不在前段班的股票（見cmoney-sbl-mapping-research.md）。

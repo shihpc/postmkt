@@ -49,7 +49,7 @@ def _lending_fixture():
 
 def test_lending_slim_no_derived_fields():
     row = _lending_fixture()["rows"][0]
-    # 衍生欄 2026-07-24 起不落地（由前端 augmentLending / build_summary._augment_lending 重建）
+    # 衍生欄 2026-07-24 起不落地（由前端 augmentLending 重建）
     for k in ("plat_total", "plat_total_chg", "plat_total_mv", "sys_mv_chg", "otc_mv_chg",
               "sbl_short_mv", "sbl_short_mv_chg", "margin_short_mv", "margin_short_mv_chg",
               "short_total", "short_total_chg", "short_total_mv", "short_total_mv_chg",
@@ -68,17 +68,6 @@ def test_lending_slim_base_fields_and_px():
     assert row["credit_ratio"] == 20.0   # 200/1000
     assert row["short_usage"] == 20.0    # 200/1000 張配額
     assert row["margin_usage"] == 50.0
-
-
-def test_lending_augment_parity_with_old_backend_formula():
-    """前端/摘要端重建公式應與舊後端公式等值（同一 fixture 手算對照）。"""
-    import build_summary as bs
-    row = dict(_lending_fixture()["rows"][0])
-    out = bs._augment_lending([row])[0]
-    px = 1000.0
-    assert out["foreign_net"] == round(2_000_000 * px / 1000)  # 舊後端：股數差×px÷1000
-    assert out["trust_net"] == round(-300_000 * px / 1000)
-    assert out["plat_total"] == row["sys_bal"] + row["otc_bal"]
 
 
 # ---------- build_daytrading：by_ratio 停產、聚合正確 ----------
