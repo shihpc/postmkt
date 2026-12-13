@@ -1935,8 +1935,8 @@ async function bkQuery(kind){
 }
 // postmkt.json 瘦身（2026-07-24）：lending.rows 只落地基礎量＋px（當日收盤價），
 // 市值/金額衍生欄載入後在此重建（公式＝原後端 build_lending 版；由捨入後基礎量重建，
-// 與原值最多差 ±0.5張×px 千元級，遠小於顯示精度）。改公式需同步 build_summary.py
-// _augment_lending()。舊版資料（無 px 欄、衍生欄已在）自動跳過，前後版相容。
+// 與原值最多差 ±0.5張×px 千元級，遠小於顯示精度）。（原 build_summary.py 副本已隨 2026-12-13
+// 移除）。舊版資料（無 px 欄、衍生欄已在）自動跳過，前後版相容。
 function augmentLending(d){
   const rows = d && d.lending && d.lending.rows;
   if (!rows || !rows.length || rows[0].px === undefined) return;
@@ -2080,7 +2080,7 @@ function render(){
   else if (state.tab === "revenue") revRender();
   // 技術分析（2026-11-30）：切到本 tab 零請求；按「查詢」才打 FinMind（techQuery）
   else if (state.tab === "tech") techRender();
-  // 市場總覽（2026-11-12）：盤勢七項的各來源檔與 data/overview/latest.json 只在切到本 tab 時才抓（ovRender 內 ovEnsure），首屏零新增請求
+  // 市場總覽（2026-11-12）：盤勢七項的各來源檔與 data/overview/latest.json 由 ovRender 內 ovEnsure 抓；2026-12-13 起是預設 tab，首屏即抓
   else if (state.tab === "overview") ovRender();
   // 五個盤後 tab 與持股異動吃 state.pm；diag 吃自己的素材庫
   else {
