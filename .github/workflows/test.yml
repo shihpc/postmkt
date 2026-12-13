@@ -44,7 +44,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install deps
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt pytest pyyaml   # tests/test_revenue.py 讀 workflow YAML 要用
 
       - name: Run tests
         run: python -m pytest tests/ -q
