@@ -2361,6 +2361,7 @@ function ovEveSec(html, id){
 }
 function ovEveParse(html){
   if (typeof html !== "string" || !html || html.length > OV_EVE_HTML_MAX) return null;
+  html = html.replace(/<!--[\s\S]*?-->/g, "");   // 範本註解裡若貼了標記骨架，不能當成正文讀
   const dl = html.match(/<p class="dateline">([\s\S]*?)<\/p>/), dt = dl ? ovTxt(dl[1]) : "";
   const dm = dt.match(/(\d{4}) 年 (\d{1,2}) 月 (\d{1,2}) 日/);
   if (!dm) return null;

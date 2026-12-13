@@ -323,6 +323,10 @@ ok("ovEveParse：實檔抽出日期／期數／截至時間／傾向／相對午
 ok("ovEveParse：認不出刊頭日期、傾向不在五擇一白名單或不只一個 .tg → null；非字串 → null", () => {
   for (const x of [null, undefined, 123, {}, "", "<html></html>"]) assert.equal(S.ovEveParse(x), null);
   assert.equal(S.ovEveParse(EVE.replace("2026 年 12 月 11 日", "某日")), null);
+  // 範本註解裡的骨架不能蓋過正文
+  const decoy = '<!-- <p class="dateline"><strong>2020 年 1 月 1 日</strong> · 第 9 期</p> <section class="block" id="sec-view"><p class="bias"><span class="tg long">偏多</span></p></section> -->';
+  const d2 = J(S.ovEveParse(EVE.replace("<body", decoy + "<body")));
+  assert.equal(d2.date, "2026-12-11"); assert.equal(d2.bias, "觀望偏空");
   assert.equal(S.ovEveParse(EVE.replace('<span class="tg short">觀望偏空</span>', '<span class="tg short">強力買進</span>')), null);
   assert.equal(S.ovEveParse(EVE.replace('<span class="tg short">觀望偏空</span>', '<span class="tg short">觀望偏空</span><span class="tg long">偏多</span>')), null);
   assert.deepEqual([...S.OV_EVE_TAGS], ["偏多", "觀望偏多", "觀望", "觀望偏空", "偏空"]);
