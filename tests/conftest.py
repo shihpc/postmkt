@@ -1,4 +1,4 @@
-# 讓測試可直接 import 根目錄（build_postmkt/build_summary）與 src/（fmclient 等）的模組
+# 讓測試可直接 import 根目錄（build_postmkt 等）與 src/（fmclient 等）的模組
 import sys
 from pathlib import Path
 

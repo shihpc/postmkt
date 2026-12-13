@@ -3,12 +3,17 @@
 依鐵律第 5 條：範圍外問題記在這裡，不只寫在 PR 說明。每筆寫明來源與登錄日；處理完就刪掉該筆（歷史看 git）。
 「現況未查證」表示該筆抄自既有文件，登錄時沒有重新確認。
 
-## AI 彙總自動場停用的後續（2026-12-11 登錄）
-- 前端仍讀 `data/summary/`：市場總覽「盤勢綜合研判」卡與資料狀態列「自動彙總（近一筆）」會一直顯示 20261208-pm（卡上有日期徽章）；
-  彙總分析 tab 的自動產出歷史同。待使用者 2026-12-10 裁定的「移除手動摘要分析 tab 與社群情緒分類」一併處理。
-- `build_summary.py` 與 `tests/test_summary_*.py` 已無呼叫端，確定不恢復時可刪（`build_postmkt.py`／`src/` 等處的註解引用一併清）。
+## AI 彙總自動場停用的後續（2026-12-11 登錄；2026-12-13 移除摘要／彙總分析 tab 後更新）
 - Actions secret `ANTHROPIC_API_KEY` 已無用途，需使用者在 repo Settings 刪除（Claude 無權限）。
 - `shihpc/claude-harness` 的 freshness-watchdog 是否也檢查 `data/summary` 未查證（該 repo 本次未讀）。
+- 留在 repo 未動的舊檔：`data/summary/`（最後一筆 20261208-pm）、`data/analyses/`（三站手動摘要／彙總存檔）。本站已無程式讀寫；
+  taiwan-flow-live-v2／taiwan-stock-news 的摘要分析 tab 移除前仍可能寫入 `data/analyses/`。要不要刪由使用者決定。
+- `claude-harness/tools/check_sync.py` 的三站逐字比對清單仍含本站已刪的 `ghSaveAnalysis`／`saveAnalysisCloud`／`sumCtx*`
+  等（未讀該 repo，推測會報本站缺件），待另兩站移除後一併更新。`insightCostText` 內仍有一句指向 `build_summary.py` 的註解，
+  屬逐字同步碼，本次未改。
+- 使用者瀏覽器裡的 localStorage `insight_model`／`summary_manual` 不再讀寫、也沒有主動清除（無害）。
+- GitHub PAT 的「點此清除」原本只在兩個已移除的 tab；選股二追蹤名單只有載入、沒有清除鈕（關閉分頁即清；勾「只在本分頁記住」者
+  重新整理仍在）。要不要在選股二補清除鈕待裁定。
 
 ## 技術分析 tab 的後續（2026-11-30 登錄；`docs/tech-levels.md`）
 - 點位檔驗收非阻擋項（commit `61352da`）：`test.yml` 的 paths 未涵蓋 `src/**/*.mjs`（只改產生器不會觸發 CI）；`prevTradingDay` 未檢查行事曆 `years`；`CLAUDE.md` 在該 PR 之前即超過 3 萬位元組上限（粗估），需另案瘦身。
@@ -49,7 +54,7 @@
 - 交集列的次產業名稱可能很長（例「網路設備(如數據機、網路卡、閘道器、路由器、網路電話)」），在手機上一個條目佔數行；可考慮截到括號前。2026-11-30 線上觀察。
 
 ## 文件缺口
-- `CLAUDE.md` 只有 8 個 tab 有錨點段，其餘（insight、screen、diag、dates、rrgd、lending、broker 等）只指向 README（2026-11-28 瘦身時發現）。
+- `CLAUDE.md` 只有 8 個 tab 有錨點段，其餘（screen、diag、dates、rrgd、lending、broker 等）只指向 README（2026-11-28 瘦身時發現）。
 - `CLAUDE.md` 跨 repo 依賴未列：讀 taiwan-flow-live-v2 `data/aetf/latest.json`；入口站深連結 `#tab=mychg` 依賴 tab id；另兩站把分析寫入 `data/analyses/`（記載在別的 repo 文件，本站未載）。
 - `CLAUDE.md` 扣除 CANON 區塊後 29,976 位元組，餘裕 24 位元組（2026-11-29）；新增內容前要先精簡。
 

@@ -3,6 +3,22 @@
 帶日期的變更紀錄從 README「快速接手」搬出集中於此（2026-07-24 起）；
 更早的逐日歷史見 git log。常青的架構／口徑／教訓說明仍在 README。
 
+## 2026-12-13 移除摘要分析與彙總分析 tab
+
+延續使用者 2026-12-10 裁定（停掉所有耗用 Anthropic API 額度的功能；自動場已於 12-11 停、市場總覽卡 6 已於 12-13 改讀每日晚報，PR #64）：
+
+- `index.html`：移除「摘要分析」`insight` 與「彙總分析」`summary` 兩個 tab（TABS／SUBS／state 欄位、渲染與事件、模型選單、
+  固定分點、gather 與 SYS prompt、雲端存檔 `ghSaveAnalysis`／`saveAnalysisCloud` 與 `data/analyses/` 讀回、`data/summary/` 自動產出
+  清單、localStorage `summary_manual`），以及只服務它們的 `aetfAdvice`、三大法人 `ensureTf`、`ovUsGateNote`、日期 tab「自動彙總（近一筆）」列。
+  tab 由 21 個變 19 個。
+- 預設 tab 改為 `overview`（市場總覽）；hash 預設跟著改，舊連結 `#tab=insight`／`#tab=summary` 經白名單退回預設 tab。
+  首屏因此會抓市場總覽自己的來源檔（原預設 tab 只讀 postmkt.json 檔頭）。
+- 持股診斷「AI 解讀」保留：Anthropic key 載入表單從摘要分析 tab 搬到持股診斷（「AI 解讀設定」，`diagAIKeyHtml`）；模型由借用摘要分析的
+  選單改為固定 `DIAG_AI_MODEL`＝`claude-opus-4-8`（原選單預設值）。`callClaude`／`mdToHtml`／`linkifyStocks`／`insightCostText` 與 `.insight-*` 樣式照舊。
+- 刪除 `build_summary.py` 與 `tests/test_summary_*.py`（共 90 項測試）；`tests/test_postmkt_build.py` 移除依賴 `build_summary` 的 lending parity 測試。
+  `test.yml` 只改註解（路徑觸發照舊含 `index.html`）。`build_postmkt.py`／`src/fmclient.py`／`docs/date-semantics.md` 的引用註解同步。
+- `data/summary/`、`data/analyses/` 舊檔留在 repo 未動；殘留見 `docs/backlog.md`。taiwan-flow-live-v2 與 taiwan-stock-news 的摘要分析 tab 另案移除。
+
 ## 2026-12-11 停用 AI 彙總自動場（summary.yml）
 
 使用者 2026-12-10 裁定停掉 postmkt AI 彙總、不再用 Anthropic API 計費功能；2026-12-11 確認自動場自 12-08 晚（UTC 22:51）起

@@ -3,13 +3,11 @@
 台股盤後資料的靜態儀表板（單一 `index.html`，無 build 工具），
 是[股市雷達 Hub](https://shihpc.github.io/) 的子站之一。
 
-## 二十個 Tab（2026-11-12 加「市場總覽」（排在最前，見 `docs/market-overview.md`）、2026-09-28 加「籌碼雷達」「社群聲量」、2026-09-29 加「市場情緒」、2026-10-14 加「選股二」、2026-11-12 加「月營收」後）
+## 十九個 Tab（2026-12-13 移除「摘要分析」「彙總分析」，預設 tab 改為「市場總覽」；2026-11-12 加「市場總覽」（排在最前，見 `docs/market-overview.md`）、2026-09-28 加「籌碼雷達」「社群聲量」、2026-09-29 加「市場情緒」、2026-10-14 加「選股二」、2026-11-12 加「月營收」後）
 
 | Tab | 資料源 | 內容 |
 |---|---|---|
 | 市場總覽 | 盤勢七項讀既有同源檔；交集表讀本站 `data/overview/latest.json`（`src/build_overview.py`，頂層 `sectors`／`stocks`＝資金流入側、`out:{sectors,stocks}`＝資金流出側） | 盤勢七項（描述性）＋類股／個股交集表（兩側切換）＋「我的持股對照」（持股只在本機比對、不外送）；交集排序無回測依據，畫面標「AI 研判，未經回測，非保證」。規格 `docs/market-overview.md` |
-| 摘要分析 | 前端彙整以下各 tab ＋ 即時呼叫 Anthropic Claude API | AI 生成以查找 alpha 標的為目標的洞見（首頁預設 tab） |
-| 彙總分析 | 三頁面（本站盤後/即時類股/新聞晨報）context × Sonnet5 各 1 次 ＝ 3 份摘要 → Opus4.8 彙總（自動場走 Message Batches 半價） | 跨份共振精粹 alpha：方向預測＋進出建議；手動一鍵（近2次存瀏覽器）＋自動場（近3日、讀 `data/summary/`） |
 | 主動ETF | taiwan-flow-live-v2 `data/aetf/`（跨 repo 唯讀，資料源 FinMind、20+ 檔） | 每日投組快照、主動加減碼**兩欄並列**（主動純額 net_active｜含申贖 raw_change）、進出個股、次產業流向（含ETF名稱）；點 ETF 一律可展開，先看**最新持股組合**（標持股基準日）再看加減碼明細（標資料日，無加減碼顯示「今日無主動加減碼」）；彙整含跨ETF共識與「主動 vs 含申贖」解讀 |
 | 融資券借券 | FinMind 融資/融券/借券 + TWSE TWT72U 兩平台借券餘額 | 個股查詢（點開完整明細）＋整合排行（全市場 2200+ 檔、分組雙列表頭、虛擬捲動） |
 | 當沖 | FinMind `TaiwanStockDayTrading` + `TaiwanStockPrice` + `TradingDailyReport` | 當沖排行（含漲跌幅/振幅/分點推估） |
@@ -20,7 +18,7 @@
 | 輪動雷達 | taiwan-flow-live-v2 `data/chain_daily/series.json`（跨 repo 唯讀，594KB 懶載，283 交易日 × 47 條產業鏈日頻序列，每交易日夜間增量更新） | 盤後日頻 RRG（B-ew 軸：等權報酬相對大盤等權基準，n=12 z-score／k=10 動能）：47 鏈散點＋成交額 Top10 錨點軌跡尾巴、日期回看、候補清單（改善／領先象限，持續性 N=3 完整列出）、新鮮度提示；描述語氣、附成員重疊揭露與盤中版互連 |
 | 選股 | `data/screen/screen.json`（`src/build_screen.py` 盤後管線：TradingView scanner 批次初篩「明年預估 EPS≥20」→ 鉅亨網 marketinfo API 逐檔補 FactSet 多年度預估 EPS 分佈/目標價/券商評等 → 合併 diag.json 籌碼/營收欄） | 分析師預估選股表：現價、FY 今年/明年預估 EPS（錨定資料日日曆年）、forward PER（自算）、EPS 預估家數（明年，表內附預估日與樣本數）、目標價中位與潛在漲幅、營收 YoY/連 N 月、PER-TTM、評等濃縮；門檻鈕（明年 EPS ≥30/50/100）＋全欄排序；固定標注 FactSet/鉅亨網來源與「預估非保證」免責 |
 | 選股二 | taiwan-backtest `aisc/universe.json`（預設名單：台股每月換池、美股凍結）＋`output/aisc/daily/latest.csv`（aisc 每日描述表）（跨 repo 同源相對路徑 `../taiwan-backtest/…`，切到本 tab 才載）；台股欄另讀本站 `data/diag/diag.json`、`data/screen/screen.json`；易經三欄讀 taiwan-stock-iching `data/web/latest.json`（`../taiwan-stock-iching/…`，切到本 tab 才載） | AI 供應鏈候選池逐檔描述表（台股全欄、美股只有收盤／5日／20日／MA60／ext／slope60）：價格趨勢、量能籌碼、基本面（含明年預估 EPS、目標價空間、評等分布）、aisc ext／slope60；可勾選刪除、新增、還原預設（增刪只存 localStorage `pm_pick2`、不進任何網路請求）。頁頂列各資料源自己的資料日；**描述性資料、非買賣訊號，R1 名單待回測、不據此下單**。**2026-10-18 起預設依「多空總分」排序**（12 項條件加權、50＝中性；使用者裁定**無回測依據、可先上線**，畫面標「AI 研判，未經回測，非保證」、列入事後驗證；規格正本 `docs/pick2-score.md`；**美股不計總分**，顯示「—」排最後），並列股市易經 短線／波段／中期 總分（`bs`，僅供參考、不進總分；附易經站驗證結論）；不新增紅綠判級色。**2026-10-19 起另有「追蹤名單」**：本站 `data/pick2/track.json`（`src/build_pick2.py` 每日建置）——台股多空總分 ≥80 且有值項 ≥9 自動選入、無自動移出，可手動加入／刪除（GitHub PAT 寫回 `data/pick2/user.json`，下次建置生效）；AI 研判，未經回測，非保證；規格 `docs/pick2-score.md` §7 |
-| 日期 | 即時 fetch 八個資料源的 date/generated_at | 全專案資料日期總覽：各源資料日/產出時間(台北,到分)/新鮮度狀態（最新/落後N個交易日，排除週末與家族行事曆休市日；行事曆讀不到時只排週末），一眼看清哪些資料到今天 |
+| 日期 | 即時 fetch 七個資料源的 date/generated_at（2026-12-13 拿掉「自動彙總」列） | 全專案資料日期總覽：各源資料日/產出時間(台北,到分)/新鮮度狀態（最新/落後N個交易日，排除週末與家族行事曆休市日；行事曆讀不到時只排週末），一眼看清哪些資料到今天 |
 | 持股異動 | `data/postmkt.json` 的 `market_daily`（全市場逐檔 {代號, 漲跌%, 外資張, 投信張}，走既有 `ensurePm()`，**本 tab 零新增網路請求**；畫面上的隱私承諾一律寫「持股代號不進任何網路請求」，**不可寫「本 tab 不發任何網路請求」**——`ensurePm()` 本身就會抓 `data/postmkt.json`，那句是假的） | 拿本機持股清單（localStorage `pm_holdings`）比對全市場逐檔資料，只列達門檻者（法人 ±100 張或漲跌 ±3%，最多 5 檔）；**六種「說錯話」分開講**（與本檔「前端消費 `market_daily` 的必要條件」六軸、`index.html` 該段註解 ①–⑥ 為同一組）：本表不涵蓋（權證／偽代號，**不可說成「查無此代號」**）／該資料日法人資料未到（`f`／`t` 為 null，非 0）／該資料日完全沒有資料（`chg`／`f`／`t` 三欄全 null，**不是**「未達門檻」）／整表殘缺（`rows` 空或 <2000 列）整段「無法取得異動資料」、**不得逐檔說成「查無此代號」**（2026-09-09 更正：此列原把「查無此代號」列成六項之一、把「整表殘缺」擺到六項之外，與同檔下方「前四軸／另外三軸」的算法互相矛盾）；**第五軸＝主語一律綁 `market_daily.date`、不寫「今天／今日／當日」**（該日期是價格／法人資料日，與頂列的 `pm.date`＝全檔基準日語意不同；2026-09-09 基準日脫鉤前實測系統性差一天，脫鉤後常態相等但**仍不保證**——見下方第五軸），落後 ≥2 個交易日或缺失時另出一段與免責卡同重量的說明（**不新增紅黃綠判級**）；**第六軸＝整表不可用時頂列徽章不得報成「N 檔涵蓋」**（徽章與內文共用 `myChgUnusable()`）。點個股跳「持股診斷」是全站唯一**刻意塞歷史**的 hash 寫出（`location.hash =`，讓 Back 退得回來；其餘 hash 寫出一律 `replaceState`）。門檻為顯示用可調常數、無回測依據，不是買賣訊號。**2026-09-09 由入口站 shihpc.github.io「我的異動」搬遷而來**（該站表格 6 欄、手機只看得到前 2 欄；持股清單本來就是本站寫入的） |
 | 持股診斷 | `data/diag/diag.json`（`src/build_diag.py` 夜間管線）＋ v2 `/live` 現價＋ taiwan-stock-news 新聞 | 輸入持股（僅存 localStorage）→ 逐檔五面向（籌碼/價量/題材/基本面/系統）紅黃綠燈號＋事實清單＋組合層檢查＋近3日新聞命中＋可選 AI 解讀 |
 | 籌碼雷達 | 上半：taiwan-flows `data/sector_ranges_lite.json` 的 r5／r20 窗（跨 repo 同源相對路徑 `../taiwan-flows/…`，切到本 tab 才載）；下半：本站 `data/diag/diag.json`（沿用 `ensureDiag()`，與「持股診斷」共用） | 類股資金四象限（固定比近 5 日 vs 近 20 日日均淨額，產業別／產業鏈 × 三大法人／外資／投信／自營，signed-sqrt 散佈圖＋旁表）＋千張大戶持股週變化增減各前 20 檔（產業篩選）。純描述性、非買賣訊號、無回測依據。**2026-09-28 由 taiwan-flows `radar` tab 搬來**，規格正本仍是 `taiwan-flows/docs/radar-tab.md`，搬遷驗收見 `docs/move-radar-social.md` |
@@ -46,8 +44,8 @@
   本機跑：`python -m pytest tests/ -q`。Python/測試檔變動時 CI 自動跑。
 - `build_postmkt.py`：抓 FinMind dataset＋TWSE 公開端點的最新交易日全市場資料，
   各 tab 預先聚合排序，輸出 `data/postmkt.json`（~1.6MB；2026-07-24 瘦身：lending.rows
-  只落地基礎量＋px 收盤價，市值/金額衍生欄由前端 `augmentLending()` 與
-  `build_summary.py _augment_lending()` 載入後重建，公式三處需一致；當沖 `by_ratio`
+  只落地基礎量＋px 收盤價，市值/金額衍生欄由前端 `augmentLending()` 載入後重建（原另有
+  `build_summary.py` 一份，2026-12-13 刪除），公式需與原後端版一致；當沖 `by_ratio`
   比重榜同時停產——前端從未渲染，停產順帶把分點推估查詢從 ~100 檔減半）。
   TWSE 端點（TWT72U/零股）改走 `src/twseclient.py` 全域節流。
   找不到最新交易日資料時自動往前回退最多 5 天；TWSE 端點失敗重試一次後降級（缺欄警示）。
@@ -101,13 +99,11 @@
   前端直呼 FinMind `/api/v4/taiwan_stock_trading_daily_report`（CORS 開放）。
   token 由使用者在頁面表單載入（2026-10-01 起存瀏覽器密碼管理器、帳號名 `finmind-token`，載入後只在本分頁
   記憶體，不再存 localStorage），只隨查詢送給 FinMind，不進 repo。
-- **例外：摘要分析 tab 前端即時呼叫 Anthropic Claude API**（`insightHtml`/`runInsight`
-  /`callClaude`）。`insightGatherContext()` 把主動ETF/融借券/當沖/鉅額/零股盤中彙整成
-  ~2.4K token 精簡文字，`insightFetchBrokers()` 即時抓 4 個指定分點（9268/9800/9600/9A00），
-  組成 prompt 送 Claude（`anthropic-dangerous-direct-browser-access:true` header 開瀏覽器
-  CORS，已實測）。Anthropic key 由瀏覽器密碼管理器保管、載入後只在本分頁記憶體（2026-10-01 起，不再存
-  localStorage；細節見 CLAUDE.md 約定 6），只送 Anthropic，不進 repo。
-  模型 `state.insightModel`（預設 `claude-opus-4-8`）。輸出走 `mdToHtml()` 極簡 markdown 渲染。
+- **例外：持股診斷「AI 解讀」前端即時呼叫 Anthropic Claude API**（`runDiagAI`／`callClaude`，按了才呼叫，
+  `anthropic-dangerous-direct-browser-access:true` header 開瀏覽器 CORS）。key 在該 tab「AI 解讀設定」由瀏覽器
+  密碼管理器載入、只在本分頁記憶體、只送 Anthropic（CLAUDE.md 約定 6）；模型固定 `DIAG_AI_MODEL`（`claude-opus-4-8`）。
+  原「摘要分析」「彙總分析」兩個 tab 已於 **2026-12-13 移除**（使用者 2026-12-10 裁定停用所有耗用 Anthropic API
+  額度的功能；自動場 2026-12-11 已停），經過見 CHANGELOG。
 - `src/build_revenue.py`：月營收 Beat／Miss 管線（2026-11-12 階段一，規格與驗收條件 `docs/revenue-beatmiss.md`）。
   逐檔抓 FinMind `TaiwanStockMonthRevenue`，對 `data/revenue/universe.json` 的科技／半導體股算「季累計達成率 vs 預期」，
   輸出 `data/revenue/<YYYY-MM>.json`＋`index.json`。預期基準＝`data/revenue/expect.json`（A 公司財測／B 媒體引用預估，人工維護）
@@ -414,13 +410,12 @@
   繞過快取，改以 `fetch(url,{cache:"no-cache"})` 每次做條件請求（內容未變回 304 只傳 header；
   `index.html` 的 `FETCH_MODE` 改回 `"buster"` 即恢復舊行為）。代價：GitHub Pages 回
   `cache-control: max-age=600`，CDN 端最多可能殘留 10 分鐘舊版——**資料更新→使用者可見的實際
-  延遲尚待線上實測**（本機 `python -m http.server` 只能驗 304 路徑）。`data/analyses/`
-  的雲端歷史讀回（`cloudLoadHist`）是寫入後立即重讀的路徑，刻意保留 `?t=`。
-- **首屏懶載與頂列（2026-09-06 批次二）**：`load()` 不再首屏抓 postmkt.json（1.6MB）／aetf／
-  taiwan-flows latest.json，改 `ensurePm()`／`ensureAetf()`／`ensureTf()` 於需要的 tab 或一鍵流程
-  才載；預設 tab「摘要分析」與頂列「資料日｜本站更新｜狀態」只靠 `ensurePmHead()` 讀檔頭 4KB
+  延遲尚待線上實測**（本機 `python -m http.server` 只能驗 304 路徑）。
+- **首屏懶載與頂列（2026-09-06 批次二）**：`load()` 不再首屏抓 postmkt.json（1.6MB）／aetf，
+  改 `ensurePm()`／`ensureAetf()` 於需要的 tab 才載；頂列「資料日｜本站更新｜狀態」只靠 `ensurePmHead()` 讀檔頭 4KB
   （`Range: bytes=0-4095`，GitHub Pages 回 206）。狀態四值判準見 `docs/date-semantics.md` §4
   與 `index.html` `pmStatus()`（2026-09-29 起休市日比照週末；行事曆讀不到時 fail-open，平日國定假日 22:30 後會誤判「延遲」一次）。
+  2026-12-13 起預設 tab 是「市場總覽」（首屏會抓它自己的來源檔，不碰 postmkt.json 全檔）。
 - **postmkt.json 整檔失敗的重試（2026-10-11）**：原本 `ensurePm()` 失敗一次就把 `state.pmErr` 設成
   sticky、整個分頁期間不再抓，而檔頭 4KB 是另一條請求，它成功時頂列照常顯示「正常／休市定格」，各盤後 tab
   卻永久「尚無盤後資料」、只有重新整理救得回來（使用者 2026-10-11 實際遇到）。現在失敗後背景自動重試
@@ -444,86 +439,27 @@
 - 分點查詢聚合：張數保留小數、只在顯示時捨入（先逐列 round 再加總會偏差且讓個股
   買賣超合計出現假非零）。金額顯示單位＝百萬元 1 位小數（`milF/milS`，÷1e6，僅此表用；
   2026-07-16 由原「萬元」改；排序仍用原始 `b_amt/s_amt` 未除）。
-- 摘要分析：LLM 洞見機制由使用者決定用「LLM 前端即時」（見 2026-07-11 對話）；
-  system prompt 強制「只描述歷史統計傾向、非投資建議、非預測、每個觀察可追溯數據」，
-  符合工作區共同原則。本站是四站摘要分析的**範本站**，套用已完成（2026-07-12）：
-  即時類股動態（taiwan-flow-live-v2）與新聞晨報（taiwan-stock-news）已各自新增同框架 tab；
-  盤後法人動態（taiwan-flows）**不加 tab、該站零改動**，其法人資料改併入本站 insight——
-  `TF_BASE` 常數（`raw.githubusercontent.com/shihpc/taiwan-flows/main/data`）、`load()`
-  平行抓 `latest.json` 存 `state.tf`（失敗不擋），`insightGatherContext()` 新增
-  「三大法人買賣超」段（外資買超前10/賣超前6＋台指期未平倉、投信買超前10/賣超前6，
-  dlabel 跨日警告自動生效）。SYS prompt 未改。退版點：git tag `pre-insight-tab`。
-- 彙總分析 tab（2026-07-12 新增，第 8 個 tab）：一鍵 3+1 呼叫（3 頁 context×每頁 1 次
-  ＋Opus 彙總）。**摘要全走 Sonnet 5、彙總維持 Opus 4.8，成本考量**（2026-07-12 起改
-  Sonnet 5，當時為每頁×2 次共 6 份、標籤 Sonnet5-A/B 去重；2026-08-29 起減為每頁 1 次共
-  3 份，見下）。彙總 SYS 以「跨份共振優先」（N/3 份提及，`index.html` `SUM_SYS_SYNTH`）
-  精粹 alpha、給方向預測與進出建議。單份失敗不中止（≥2 份成功才彙總，
-  `build_summary.py` `MIN_OK_FOR_SYNTH=2`／`index.html` 手動場同門檻）。手動近 2 次存 localStorage
-  `summary_manual`；**自動場 2026-12-11 起停用（`summary.yml` 已刪，見 CHANGELOG）**；以下為停用前設計：自動場由 `build_summary.py`＋`summary.yml`（cron 06:23/22:47 台北觸發——提早＋錯開整點
-  避開 GitHub cron 壅塞（UTC 00:00 整點延遲常達 2-3 小時），由資料齊全輪詢閘門等資料
-  **2026-08-29 起：每頁 1 份（共 3 份、≥2 份成功才彙總、共振強度 N/3），自動場摘要與彙總改走
-  Message Batches（半價；超時或單筆失敗逐筆同步回退）。費用估依官方現行價（Sonnet 5 \$2/\$10、
-  Opus 4.8 \$5/\$25）重算約 NT$10-12/手動次——原文案 NT$8-10 係以 6+1 次但舊價低估，非成本上升。**
-  **期限口徑 2026-09-10 第二版**：am 固定 25 分；pm 改走**牌鐘截止點**（台北 23:00，
-  `build_summary.py` `PM_BATCH_CUTOFF_HM`）——能等多久就等多久，但保證趕在 v2 Worker 日終健檢
-  （23:50）前落地；`BATCH_DEADLINE_SEC["pm"]` 為 180 分，那只是上界。兩者另受全場時間預算折算
-  不撞 workflow timeout（`batch_deadline()` 取三者最小）。同日第一版曾把 pm 砍成固定 30 分，
-  被當晚一包實跑 104 分鐘、成功落在台北 22:58 的 batch 推翻（見 CHANGELOG）。
-  （2026-07-14 依審計改造：pm 硬等 postmkt/news晚班(>=21:00)/taiwan-flows 三源皆今日、最多 170 分，
-  逾時=假日 skip；am 先硬等 morning.json 最多 150 分，通過後軟等 us.json＋news早班(>=06:00)
-  最多 60 分、逾時照跑；**2026-11-18 起 us.json 的判準由「generated_at 是今日」改為「date ≥ 最近預期美股交易日」**，
-  逾時照跑時該場 JSON 記 `us_gate.fresh=false`、前端標示，見 CHANGELOG），輸出 `data/summary/YYYYMMDD-{am|pm}.json` 保留近 3 日，前端列表點閱。
-  **假日/颱風假**（2026-07-12 補強）：閘門進場先查 TWSE 休市行事曆 API（免金鑰）擋排定
-  假日——am 場必須靠這層（晨報管線假日仍會更新 generated_at，資料閘門擋不住）；行事曆
-  混有「開始交易日」等交易日標記，過濾規則見 `is_twse_holiday()` 註解；API 失敗
-  fail-open 續走資料閘門。颱風假等臨時停市無盤前可查來源：pm 場由 postmkt.json `date`
-  回退機制天然防住；am 場會誤跑一次（約 NT$9、每年 2-4 次），屬已評估接受的殘餘風險。
-  **維護重點**：三站 gather 邏輯在本 repo 有兩份移植副本（index.html 的 sumCtx* 與
-  build_summary.py 的 gather_*），三站前端 insightGatherContext/SYS 改動時需同步兩處
-  （SYS 已驗逐字一致）。自動場需 repo Secret `ANTHROPIC_API_KEY`（見部署設定）。
-  **2026-07-16 修（pm 晚場永久缺存檔根因）**：pm 閘門的 `news_fresh` 原硬性要求新聞
-  `generated_at` 為「同日且台北 ≥21:00」，但新聞晚班常因觸發延遲跨過台北午夜才落地
-  （generated_at 滾成隔日 00:1x、hour=0），兩條件同破且跨日後永久失敗 → pm 場天天 skip、
-  `data/summary/*-pm.json` 從未產出。修法＝`news_fresh` 加 `next_day_before` 參數，pm 呼叫
-  傳 `5`：額外接受「隔日 00:00~05:00 前」的晚班（該時窗無別班次，可安全視為前一交易日晚班）；
-  am 場未帶新參數、行為不變。**跨 repo 依賴**：真正讓新聞跨午夜的是 `taiwan-stock-news`
-  的備援 schedule（原台北 22:37，被 GitHub cron 延遲到 00:17 覆蓋掉 Worker 22:07 已寫好的
-  22:18 好資料）——已同步把該備援前挪到 21:37（`build-news.yml`，2026-07-16），使延遲也不跨
-  午夜、不覆蓋。新聞晚班主觸發是 taiwan-flow-live-v2 Worker 每小時 :07 的 workflow_dispatch
-  （準點、最後一班台北 22:07），schedule 僅備援。兩處互補：Worker 保正常、閘門放寬當最終防線。
-  注意此修只影響未來場次，歷史缺的 pm 場不回填（要補需手動 workflow_dispatch）。
-- 個股外連＋雲端儲存（2026-07-12）：三站（本站/taiwan-flow-live-v2/taiwan-stock-news）insight
-  渲染＋本站彙總渲染中，個股代號自動變連結外開 Yahoo 技術分析頁。`linkifyStocks(html, knownSet)`
-  雙層防誤連：各站 `stockCodeSet()` 收集已知代號＋型態兜底（代號緊跟中文、單位黑名單、
-  「元大/元太」例外），tag 切分不破壞 HTML。分析結果自動存本 repo `data/analyses/`
-  （`insight-{postmkt|live|news}-YYYYMMDD.json`／`summary-manual-YYYYMMDD.json`，當日陣列、
-  單日上限10筆，保留近3日由 build_summary.py 清理段順手刪）。寫入靠 GitHub PAT（2026-10-01 起由密碼管理器載入、
-  只在本分頁記憶體，帳號名 `github-pat-postmkt-analyses` 三站共用；未載入時不存雲端並在 meta 行註明）；讀取免 token——彙總 tab「雲端歷史（近3日）」列 4 種檔、
-  v2/news 各列自站，raw CDN 約 5 分快取。**維護點**：`linkifyStocks`/`ghSaveAnalysis` 三站逐字一致，改動需三站同步。
+- 摘要分析／彙總分析 tab（2026-07-12 上線；自動場 2026-12-11 停用、兩個 tab 2026-12-13 移除）：設計、
+  閘門與歷次修正見 CHANGELOG 與 `docs/handoff-archive.md`。`data/summary/`、`data/analyses/` 舊檔留在 repo 未動
+  （`docs/backlog.md`）。仍在用的共用件：`callClaude`／`mdToHtml`／`linkifyStocks`／`insightCostText`（持股診斷
+  AI 解讀用；與 taiwan-flow-live-v2／taiwan-stock-news 逐字同步，兩站的同類 tab 另案移除中）。
 - 待辦（暫緩）：回測模組（nightly pipeline 累積歷史→前向報酬勝率餵 prompt），
   使用者 2026-07-11 決定暫緩，規格未定義。
 - 未解：分點互動查詢在無 token 環境只能看到輸入提示；FinMind 個股層級維持率、
   投信/自營商持股水位等官方未公開，明細面板已註明不提供。
-- 未解：摘要分析在無 Anthropic token 環境只能看到輸入提示（無法自動化驗證真實 200 回應，
-  已用 dummy key 驗證 CORS/請求格式/錯誤處理/回應解析路徑）。
 
 ## 部署設定（需手動做一次）
 
 1. **Secret**：repo Settings → Secrets and variables → Actions →
    New repository secret，名稱 `FINMIND_TOKEN`，值填 FinMind API token（Sponsor 方案）。
-   另加 `ANTHROPIC_API_KEY`（Anthropic API key）供彙總分析自動場（`summary.yml`）使用（**2026-12-11 自動場停用後已不需要**）；
-   未設時自動場會失敗、前端顯示「尚無自動產出」，手動一鍵不受影響。
-   費用參考：自動雙場 × 約 22 交易日 ≈ NT$350-450/月（摘要用 Sonnet 5、彙總用 Opus 4.8；
-   Sonnet 5 介紹價 input $2/output $10 per MTok 至 2026-08-31，之後恢復 $3/$15、月費略升），
-   計入該 key 的 Anthropic 帳戶。**此數字為介紹價時期估算**，未反映 2026-08-29 起自動場
-   摘要與彙總改走 Message Batches（半價）及每頁 1 份摘要（原 6 份）的變動，待實際用量重估。
+   （`ANTHROPIC_API_KEY` 原供彙總分析自動場使用，2026-12-11 停用後已不需要；secret 待刪見 `docs/backlog.md`。）
 2. **GitHub Pages**：Settings → Pages → Source 選 `Deploy from a branch`，
    Branch 選 `main` / `(root)` → Save。
 3. （可選）Actions tab 手動跑一次 `build postmkt data` 產生第一份資料。
 4. （可選）GitHub Fine-grained PAT：Settings → Developer settings → Fine-grained tokens，
    只勾本 repo、權限 Contents Read/Write，貼進頁面 GitHub PAT 表單按「載入」並讓瀏覽器存進密碼管理器
    （帳號名 `github-pat-postmkt-analyses`，三站共用同一筆；每個分頁要再載入一次），
-   供分析結果雲端儲存；不設不影響其他功能。
+   供選股二追蹤名單寫回 `data/pick2/user.json`；不設不影響其他功能。
 
 ## 本機開發
 

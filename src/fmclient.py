@@ -1,6 +1,6 @@
 # fmclient.py — FinMind 共用 client＋token/台北時區工具
 #
-# 2026-07-24 由四支管線（build_postmkt/build_summary/build_diag/build_mktbal）抽出：
+# 2026-07-24 由四支管線（build_postmkt／build_summary（2026-12-13 已刪）／build_diag／build_mktbal）抽出：
 # 原本 api_get 有四份實作、重試策略互異（postmkt 甚至零重試），token() 四份、
 # 台北時區常數三份。統一採原 build_diag.py 版重試策略（四支中最完整）：
 # 失敗重試、402/429 限流先等 RATE_WAIT 秒再試、其他錯誤等 3 秒；重試耗盡 raise，
