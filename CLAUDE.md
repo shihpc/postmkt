@@ -309,16 +309,15 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 1. **TWSE 全域節流**：所有 TWSE HTTP 呼叫必須走 `twseclient.throttled_get()`。連發約 6 次就被 IP 限流且不自動
    解除（README「已知教訓」）。不要為了加速拿掉。
 2. **跨站同步碼**：
-   - **三站逐字同步**（postmkt／taiwan-flow-live-v2／taiwan-stock-news）：`callClaude`／`mdToHtml`／
-     `linkifyStocks`；費用估算 `insightCostText`／`INSIGHT_PRICES`／`USD_TWD`（grep `// ---- 本次費用估算`）。本站只剩
-     持股診斷 AI 解讀在用。改動需三站同步（`claude-harness/tools/check_sync.py` 每日比對）。`ghSaveAnalysis`／
-     `saveAnalysisCloud`／`sumCtx*`／`insightGatherContext`／`SUM_SYS_*` 已隨摘要／彙總分析 tab 自本站移除（2026-12-13）；
-     taiwan-flow-live-v2 與 taiwan-stock-news 仍有各自的摘要分析 tab 副本，另案移除中。
-   - **四站同步但非逐字**（上列三站＋taiwan-flows；入口站沒有）：`loadSiteVer()`＋footer `#siteVer`（grep
+   - **原三站逐字同步碼，現為本站獨有**：`callClaude`／`mdToHtml`／`linkifyStocks`；費用估算 `insightCostText`／
+     `INSIGHT_PRICES`／`USD_TWD`（grep `// ---- 本次費用估算`），只剩持股診斷 AI 解讀在用、可單獨修改。taiwan-flow-live-v2
+     與 taiwan-stock-news 已隨摘要分析 tab 移除副本（2026-12-13，2026-12-14 核對兩站 main 無這些函式）；
+     `check_sync.py` 清單待更新（backlog）。
+   - **四站同步但非逐字**（postmkt／taiwan-flow-live-v2／taiwan-stock-news／taiwan-flows；入口站沒有）：`loadSiteVer()`＋footer `#siteVer`（grep
      `async function loadSiteVer`／`id="siteVer"`）。刻意不同：各站打自己 repo 的 commits 端點；sessionStorage key
      各站獨立（本站 `pm_site_ver`）；本站時間走 `fmtGenTaipei`。依賴 `api.github.com/repos/shihpc/<repo>/commits/main`
      （免金鑰、有 IP 限流，失敗靜默隱藏版本列）。改行為四站一起改，不強求逐字。
-   - **四站同一套但不要求逐字**：前端憑證區段（見第 6 條）。
+   - **前端憑證區段**（見第 6 條）。
 3. **lending 衍生欄重建公式**：`postmkt.json` 的 `lending.rows` 只存基礎量＋px，衍生欄由 `index.html
    augmentLending()` 重建，須與原後端公式一致（原 `build_summary.py` 副本與 parity 測試 2026-12-13 隨檔刪除）。
 4. **XSS**：innerHTML 拼字串一律過 `esc()`；CSP meta（grep `Content-Security-Policy`）的 `connect-src` 白名單在
@@ -326,8 +325,9 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 5. （原「日期閘門」屬 `build_summary.py`，2026-12-13 隨檔刪除；編號保留，他處引用「約定 6」。）
 6. **金鑰**：`FINMIND_TOKEN` 走 Actions secret（`ANTHROPIC_API_KEY` 已無使用者，待刪見 backlog）。**前端金鑰存瀏覽器密碼管理器，不存
    localStorage**（本節是家族正本；使用者 2026-10-01 裁定）：
-   - 四站（postmkt／taiwan-flow-live-v2／taiwan-stock-news／taiwan-flows）同一套，grep `// ---------- 前端憑證`
-     起至 `// ---------- 前端憑證結束`；行為改一站要四站一起改，且四站＋入口站須同批上線。
+   - 本站與 taiwan-flows 同一套（flows 未於 2026-12-14 核對），grep `// ---------- 前端憑證` 起至
+     `// ---------- 前端憑證結束`；行為改一站要兩站一起改，並與入口站同批上線。taiwan-flow-live-v2／taiwan-stock-news
+     2026-12-13 起不收金鑰，只留 `credLegacyPurge()`。
    - 每種憑證一個 `<form data-cred="<kind>">`：`type="text"` readonly 預填固定帳號名的 username 欄
      （`autocomplete="username"`）＋`autocomplete="current-password"` 密碼欄（**不可
      readonly**）＋submit。submit handler `preventDefault()` 後才讀 `.value`，先打一次免費唯讀驗證，通過才收進
@@ -335,8 +335,8 @@ commit／push 與失敗告警在 `.github/actions/` composite。
    - 驗證只打 CSP 既有 origin、token 一律放 header：Anthropic `GET /v1/models?limit=1`；GitHub
      `GET /repos/shihpc/postmkt`（flows 為 `/repos/shihpc/taiwan-flows`）——repo 是 public，200 **只證明 PAT 有效、
      不證明有寫入權限**（UI 已明講）。**FinMind 不驗證**（token 不得進 URL），第一次查詢失敗才知道有誤。
-   - **家族統一 username**（改名＝使用者要在密碼管理器重存）：`anthropic-api-key`（三站共用）、
-     `github-pat-postmkt-analyses`（三站共用）、`finmind-token`（本站）、`github-pat-flows-dispatch`
+   - **家族統一 username**（改名＝使用者要在密碼管理器重存）：`anthropic-api-key`（本站）、
+     `github-pat-postmkt-analyses`（本站，名稱沿用）、`finmind-token`（本站）、`github-pat-flows-dispatch`
      （taiwan-flows）、入口站密碼門 `hub`。
    - 「只在本分頁記住」預設不勾，勾了才寫 sessionStorage `cred_tab_<kind>`。**任何路徑都不得把金鑰 `setItem` 進
      localStorage**；值不進 DOM 屬性、URL、hash。

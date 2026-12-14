@@ -442,7 +442,7 @@
 - 摘要分析／彙總分析 tab（2026-07-12 上線；自動場 2026-12-11 停用、兩個 tab 2026-12-13 移除）：設計、
   閘門與歷次修正見 CHANGELOG 與 `docs/handoff-archive.md`。`data/summary/`、`data/analyses/` 舊檔留在 repo 未動
   （`docs/backlog.md`）。仍在用的共用件：`callClaude`／`mdToHtml`／`linkifyStocks`／`insightCostText`（持股診斷
-  AI 解讀用；與 taiwan-flow-live-v2／taiwan-stock-news 逐字同步，兩站的同類 tab 另案移除中）。
+  AI 解讀用；原與 taiwan-flow-live-v2／taiwan-stock-news 逐字同步，兩站已於 2026-12-13 移除副本，現為本站獨有）。
 - 待辦（暫緩）：回測模組（nightly pipeline 累積歷史→前向報酬勝率餵 prompt），
   使用者 2026-07-11 決定暫緩，規格未定義。
 - 未解：分點互動查詢在無 token 環境只能看到輸入提示；FinMind 個股層級維持率、
@@ -458,7 +458,7 @@
 3. （可選）Actions tab 手動跑一次 `build postmkt data` 產生第一份資料。
 4. （可選）GitHub Fine-grained PAT：Settings → Developer settings → Fine-grained tokens，
    只勾本 repo、權限 Contents Read/Write，貼進頁面 GitHub PAT 表單按「載入」並讓瀏覽器存進密碼管理器
-   （帳號名 `github-pat-postmkt-analyses`，三站共用同一筆；每個分頁要再載入一次），
+   （帳號名 `github-pat-postmkt-analyses`，名稱沿用；每個分頁要再載入一次），
    供選股二追蹤名單寫回 `data/pick2/user.json`；不設不影響其他功能。
 
 ## 本機開發
