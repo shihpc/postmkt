@@ -3,6 +3,11 @@
 帶日期的變更紀錄從 README「快速接手」搬出集中於此（2026-07-24 起）；
 更早的逐日歷史見 git log。常青的架構／口徑／教訓說明仍在 README。
 
+## 2026-12-14 說明檔：三站同步碼改記為本站獨有
+
+核對 taiwan-flow-live-v2（`8b08a9b`）與 taiwan-stock-news（`f96f111`）main：兩站已無 `callClaude`／`mdToHtml`／`linkifyStocks`／
+費用估算與前端憑證表單（只留 `credLegacyPurge()`）。`CLAUDE.md` 約定 2、6，README、`docs/backlog.md` 改寫對應句；程式未動。
+
 ## 2026-12-13 移除摘要分析與彙總分析 tab
 
 延續使用者 2026-12-10 裁定（停掉所有耗用 Anthropic API 額度的功能；自動場已於 12-11 停、市場總覽卡 6 已於 12-13 改讀每日晚報，PR #64）：

@@ -7,10 +7,9 @@
 - Actions secret `ANTHROPIC_API_KEY` 已無用途，需使用者在 repo Settings 刪除（Claude 無權限）。
 - `shihpc/claude-harness` 的 freshness-watchdog 是否也檢查 `data/summary` 未查證（該 repo 本次未讀）。
 - 留在 repo 未動的舊檔：`data/summary/`（最後一筆 20261208-pm）、`data/analyses/`（三站手動摘要／彙總存檔）。本站已無程式讀寫；
-  taiwan-flow-live-v2／taiwan-stock-news 的摘要分析 tab 移除前仍可能寫入 `data/analyses/`。要不要刪由使用者決定。
-- `claude-harness/tools/check_sync.py` 的三站逐字比對清單仍含本站已刪的 `ghSaveAnalysis`／`saveAnalysisCloud`／`sumCtx*`
-  等（未讀該 repo，推測會報本站缺件），待另兩站移除後一併更新。`insightCostText` 內仍有一句指向 `build_summary.py` 的註解，
-  屬逐字同步碼，本次未改。
+  taiwan-flow-live-v2／taiwan-stock-news 的摘要分析 tab 已於 2026-12-13 移除（2026-12-14 核對兩站無寫入程式）。要不要刪由使用者決定。
+- `claude-harness/tools/check_sync.py` 的三站逐字比對清單需整組移除：另兩站 2026-12-14 核對已無 `callClaude` 等函式，
+  只剩本站有（未讀該 repo，清單現況未查證）。`insightCostText` 內仍有一句指向 `build_summary.py` 的註解，現已不屬同步碼，可單獨修。
 - 使用者瀏覽器裡的 localStorage `insight_model`／`summary_manual` 不再讀寫、也沒有主動清除（無害）。
 - GitHub PAT 的「點此清除」原本只在兩個已移除的 tab；選股二追蹤名單只有載入、沒有清除鈕（關閉分頁即清；勾「只在本分頁記住」者
   重新整理仍在）。要不要在選股二補清除鈕待裁定。
