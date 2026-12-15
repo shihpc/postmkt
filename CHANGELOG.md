@@ -3,6 +3,13 @@
 帶日期的變更紀錄從 README「快速接手」搬出集中於此（2026-07-24 起）；
 更早的逐日歷史見 git log。常青的架構／口徑／教訓說明仍在 README。
 
+## 2026-12-15 說明檔：備援班用途、同步清單與憑證區段核對
+
+- `build.yml`：註明 21:53 備援 cron 不要加「產物已是當天就跳過」守門。2026-11-10～12-14 共 23 個交易日，晚間哨兵版的
+  `date_mismatch` 只有 1 天為空（借券成交／空頭餘額／外資持股常還是前一日），多半靠延後到隔天的備援班補齊。程式未動。
+- `CLAUDE.md` 約定 2：claude-harness `check_sync.py` 已於 2026-12-13 刪除；約定 6：taiwan-flows 前端憑證區段 2026-12-15 核對與本站逐字相同。
+- `docs/backlog.md`：移除已完成的 check_sync 清單項；freshness-watchdog 經查不檢查 `data/summary`，該項結案。
+
 ## 2026-12-14 說明檔：三站同步碼改記為本站獨有
 
 核對 taiwan-flow-live-v2（`8b08a9b`）與 taiwan-stock-news（`f96f111`）main：兩站已無 `callClaude`／`mdToHtml`／`linkifyStocks`／
