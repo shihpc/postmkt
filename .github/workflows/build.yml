@@ -9,6 +9,9 @@ on:
     # 19:00-23:00 每 5 分探測融資券/當沖量值落地，一落地即 workflow_dispatch 本
     # workflow，通常比這條 cron 早跑；cron 保留當備援，管線冪等、多跑無害。
     # 哨兵程式：taiwan-flow-live-v2/worker/src/index.js 的 runSentinel）
+    # 這條 cron 常被 GitHub 延到隔天上午才跑，但**不要加「產物已是當天就跳過」的守門**：
+    # 晚間哨兵那兩班跑時，借券／空頭餘額（TaiwanDailyShortSaleBalances）與外資持股常還是前一日，
+    # 多半靠這班延後的備援補齊（2026-11-10～12-14 共 23 個交易日，晚間版 date_mismatch 為空的只有 1 天）。
     - cron: "53 13 * * 1-5"
   workflow_dispatch:   # 手動觸發＋FinMind 哨兵自動觸發
 

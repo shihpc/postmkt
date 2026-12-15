@@ -312,7 +312,7 @@ commit／push 與失敗告警在 `.github/actions/` composite。
    - **原三站逐字同步碼，現為本站獨有**：`callClaude`／`mdToHtml`／`linkifyStocks`；費用估算 `insightCostText`／
      `INSIGHT_PRICES`／`USD_TWD`（grep `// ---- 本次費用估算`），只剩持股診斷 AI 解讀在用、可單獨修改。taiwan-flow-live-v2
      與 taiwan-stock-news 已隨摘要分析 tab 移除副本（2026-12-13，2026-12-14 核對兩站 main 無這些函式）；
-     `check_sync.py` 清單待更新（backlog）。
+     harness `check_sync.py` 已於 12-13 刪檔。
    - **四站同步但非逐字**（postmkt／taiwan-flow-live-v2／taiwan-stock-news／taiwan-flows；入口站沒有）：`loadSiteVer()`＋footer `#siteVer`（grep
      `async function loadSiteVer`／`id="siteVer"`）。刻意不同：各站打自己 repo 的 commits 端點；sessionStorage key
      各站獨立（本站 `pm_site_ver`）；本站時間走 `fmtGenTaipei`。依賴 `api.github.com/repos/shihpc/<repo>/commits/main`
@@ -325,7 +325,7 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 5. （原「日期閘門」屬 `build_summary.py`，2026-12-13 隨檔刪除；編號保留，他處引用「約定 6」。）
 6. **金鑰**：`FINMIND_TOKEN` 走 Actions secret（`ANTHROPIC_API_KEY` 已無使用者，待刪見 backlog）。**前端金鑰存瀏覽器密碼管理器，不存
    localStorage**（本節是家族正本；使用者 2026-10-01 裁定）：
-   - 本站與 taiwan-flows 同一套（flows 未於 2026-12-14 核對），grep `// ---------- 前端憑證` 起至
+   - 本站與 taiwan-flows 同一套（2026-12-15 核對逐字相同），grep `// ---------- 前端憑證` 起至
      `// ---------- 前端憑證結束`；行為改一站要兩站一起改，並與入口站同批上線。taiwan-flow-live-v2／taiwan-stock-news
      2026-12-13 起不收金鑰，只留 `credLegacyPurge()`。
    - 每種憑證一個 `<form data-cred="<kind>">`：`type="text"` readonly 預填固定帳號名的 username 欄
