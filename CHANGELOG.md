@@ -3,6 +3,17 @@
 帶日期的變更紀錄從 README「快速接手」搬出集中於此（2026-07-24 起）；
 更早的逐日歷史見 git log。常青的架構／口徑／教訓說明仍在 README。
 
+## 2026-12-16 技術分析 tab：K 線加入當天盤中一根
+
+使用者裁定：盤中也要看到當天那一根，前端直接查 FinMind 即時快照，只在按查詢時更新（不輪詢）。
+
+- `index.html`：新增純函式 `techLiveBar`（`tech-pure` 內）與 `techLiveFetch`；`techFetch` 多一個白名單端點參數
+  （`taiwan_stock_tick_snapshot`／`taiwan_futures_snapshot`，網址由 `TECH_API` 推得，CSP 未改）。盤中那一根只在 `techSvg` 併進畫面、
+  淡色標示，摘要卡多一列盤中價；`techAnalyze` 與各價位計算不含它。
+- `docs/tech-levels.md` §1、§2b；`tests/test_tech_frontend.mjs` 加 2 項。
+- 未驗證：真實快照（本環境無 token）；小台 `MXF` 是否有資料；期貨快照開高低是否含夜盤；token 放 query 對快照端點是否可用。
+- 獨立驗收修正：期貨快照的 `futures_id` 是契約層級代號（`TXFR1`／`TXFF3`…），原本以 `TXF` 完全相等比對會永遠查無，改為收 `R1` 與單一月份代號。
+
 ## 2026-12-15 說明檔：備援班用途、同步清單與憑證區段核對
 
 - `build.yml`：註明 21:53 備援 cron 不要加「產物已是當天就跳過」守門。2026-11-10～12-14 共 23 個交易日，晚間哨兵版的

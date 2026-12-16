@@ -17,7 +17,7 @@ const sb = { console };
 vm.createContext(sb);
 new vm.Script(pure + `
 Object.assign(this, { TECH_CODE_RE, TECH_MAS, TECH_SPANS, TECH_FIB, TECH_KIND, TECH_FUT, TECH_INDEX, techNum, techFmt, techSigned, techPct, techYi, techBarsStock, techAdjust, techBarsFut, techAgg, techW,
-  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptExpiry, techOptOi, TECH_OPT_RANGE, TECH_OPT_TOP, techProvBar, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
+  techSmaSeries, techSma, techAtr, techSwings, techFib, techGaps, techProfile, techProfileShare, techBig, techAvwap, techRound, techPivot, techOptExpiry, techOptOi, TECH_OPT_RANGE, TECH_OPT_TOP, techProvBar, techLiveBar, TECH_SNAP_ID, TECH_SNAP_FUT, techForeign, techForeignStats, techMerge, techAnalyze, techZoneText });`).runInContext(sb);
 const S = sb;
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log("ok  ", name); };
@@ -274,6 +274,30 @@ ok("techProvBar：只在定格檔日期晚於最後一根且數值自洽時補�
   assert.equal(S.techProvBar({ date: "2026-11-30", index: { tse: { val: 100, hi: 101, lo: 99 } } }, null, "2026-11-27").a, null);
 });
 
+ok("techLiveBar（2026-12-16）：盤中快照→當天一根；只收晚於最後一根、日盤時段、四價有效；期貨金額＝口數×收盤×乘數、取量最大列", () => {
+  assert.deepEqual(R(S.TECH_SNAP_ID), { TAIEX: "001", TPEx: "101" });
+  assert.deepEqual(R(S.TECH_SNAP_FUT), { TX: "TXF", MTX: "MXF" });
+  const idx = { stock_id: "001", date: "2026-12-16 10:31:05.123000", open: 28000, high: 28150, low: 27950, close: 28100, total_amount: 2.5e11, total_volume: 5e6 };
+  assert.deepEqual(R(S.techLiveBar([idx], "001", "2026-12-15")), { d: "2026-12-16", t: "10:31", o: 28000, h: 28150, l: 27950, c: 28100, v: null, a: 2.5e11, live: true });
+  assert.equal(S.techLiveBar([idx], "101", "2026-12-15"), null);                         // 代號不符
+  assert.equal(S.techLiveBar([idx], "001", "2026-12-16"), null);                         // 不晚於最後一根
+  assert.equal(S.techLiveBar([{ ...idx, date: "2026-12-16 08:59:30" }], "001", "2026-12-15"), null);   // 開盤前試撮
+  assert.equal(S.techLiveBar([{ ...idx, date: "2026-12-16" }], "001", "2026-12-15"), null);            // 缺時間
+  assert.equal(S.techLiveBar([{ ...idx, close: 0 }], "001", "2026-12-15"), null);
+  assert.equal(S.techLiveBar([idx], "001", "bad"), null); assert.equal(S.techLiveBar(null, "001", "2026-12-15"), null);
+  const fix = R(S.techLiveBar([{ ...idx, high: 28050, low: 28020, total_amount: 0 }], "001", "2026-12-15"));   // 高低以開收修正、金額缺記 null
+  assert.equal(fix.h, 28100); assert.equal(fix.l, 28000); assert.equal(fix.a, null);
+  const f = { futures_id: "TXFF3", date: "2026-12-16 10:30:00", open: 28050, high: 28200, low: 28000, close: 28150, total_volume: 40000 };
+  const fb = R(S.techLiveBar([{ ...f, total_volume: 900 }, f], "TXF", "2026-12-15", 200));
+  assert.equal(fb.v, 40000); assert.equal(fb.a, 40000 * 28150 * 200);
+  assert.equal(S.techLiveBar([{ ...f, date: "2026-12-16 15:10:00" }], "TXF", "2026-12-15", 200), null);   // 夜盤不收
+  assert.equal(S.techLiveBar([{ ...f, date: "2026-12-16 08:44:00" }], "TXF", "2026-12-15", 200), null);
+  assert.equal(R(S.techLiveBar([{ ...f, futures_id: "TXFR1" }], "TXF", "2026-12-15", 200)).c, 28150);   // 近月連續代號
+  for (const bad of ["TXFF3/G3", "TXFX3", "TXFF", "MXFF3", "TX"]) assert.equal(S.techLiveBar([{ ...f, futures_id: bad }], "TXF", "2026-12-15", 200), null, bad);
+  assert.equal(R(S.techLiveBar([{ ...f, futures_id: "TXFC4", total_volume: 2 }, f], "TXF", "2026-12-15", 200)).v, 40000);   // 遠月量小、取近月
+  assert.equal(S.techLiveBar([f], "TXF", "2026-12-15"), null);                           // 無 mult＝現貨路徑，比 stock_id → 查無
+});
+
 // ---------- 靜態守門 ----------
 const s0 = html.indexOf("// ================= 技術分析 tab"), s1 = html.indexOf("// ================= 選股二 tab");
 assert.ok(s0 > 0 && s1 > s0, "找不到技術分析 tab 區段");
@@ -332,6 +356,17 @@ ok("CSS：一律 .tech-* 前綴；支撐／壓力帶不用漲跌的紅綠色票"
   const css = html.slice(c0, c1);
   for (const m of css.matchAll(/(^|[},])\s*(\.[a-zA-Z][\w-]*)/gm)) assert.ok(m[2].startsWith(".tech-"), m[2]);
   for (const line of css.split("\n").filter(l => /\.tech-z[srat]/.test(l))) assert.ok(!/#ef5b5b|#2fbf71/i.test(line), line);
+});
+
+ok("盤中即時 K 棒只在按查詢時讀、只畫不算（2026-12-16 裁定）", () => {
+  assert.ok(sec.includes('TECH_SNAP_EPS = ["taiwan_stock_tick_snapshot", "taiwan_futures_snapshot"]') && sec.includes("TECH_API.replace(/data$/, \"\")"));
+  assert.equal(sec.split("techLiveFetch(").length - 1, 2, "techLiveFetch 只在 techQuery 內呼叫");
+  const q = sec.slice(sec.indexOf("async function techQuery(){"), sec.indexOf("// K 線圖（SVG）"));
+  assert.ok(q.includes("techLiveFetch(") && q.includes("d.live = lv.bar"));
+  assert.ok(!q.includes("bars.push(lv") && !q.includes("setInterval") && !sec.includes("setInterval") && !sec.includes("setTimeout"), "不輪詢、不進 d.bars");
+  const rf = sec.slice(sec.indexOf("function techRender(){"), sec.indexOf("// 事件：document 級委派"));
+  assert.ok(rf.includes("techAnalyze(d.bars,") && !rf.includes("d.live]") && rf.includes("不計入價位計算"));
+  assert.ok(sec.includes("const bars = d.live ? techAgg([...A.win, d.live], A.per) : A.pbars"));
 });
 
 ok("index.html 內嵌 script 整段可編譯", () => {
