@@ -579,6 +579,8 @@
   .tech-tk{fill:var(--muted);font-size:10.5px}
   .tech-leg{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.7rem;color:var(--muted);padding:4px 6px 0}
   .tech-sw{display:inline-block;width:14px;height:6px;border-radius:2px;margin-right:3px;vertical-align:middle}
+  .tech-klv{opacity:.4}.tech-sw.tech-klv{background:var(--muted);opacity:.5}
+  .tech-live{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:.85rem;margin-top:2px}.tech-live>span:first-child{color:var(--muted)}
   .tech-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 10px}
   .tech-ttl{font-weight:700;font-size:.92rem;margin-bottom:6px}
   .tech-z{border-left:3px solid var(--line);padding:5px 0 5px 9px;margin:6px 0}
@@ -5053,15 +5055,44 @@ function techProvBar(ds, series, lastD){
 }
 // 區間文字：寬度不足顯示精度時只寫單一價
 function techZoneText(q){ const a = techFmt(q.lo), b = techFmt(q.hi); return a === b ? a : `${a}–${b}`; }
+// 盤中即時 K 棒（使用者 2026-12-16 裁定）：FinMind 即時快照 → 當天一根，**只畫在圖上、不進任何價位計算**，只在按查詢時讀一次（不輪詢）。
+// 現貨讀 taiwan_stock_tick_snapshot（指數代號 001／101），期貨讀 taiwan_futures_snapshot（TX→TXF；MTX→MXF 官方說明未列，可能查無）。
+// rows＝快照 data；id＝要的代號（現貨比 stock_id、期貨比 futures_id）；lastD＝日 K 最後一根日期；mult＝期貨契約乘數（現貨不帶）。
+// 收：date 為「YYYY-MM-DD HH:MM…」、日期晚於 lastD、時間在日盤（現貨 ≥09:00；期貨 08:45–13:45，夜盤不收）、四價 >0（高低以開收修正，同 techBarsStock）。
+// 現貨 v 記 null（快照量的單位與日 K 不同，只用金額）；期貨 a＝口數×收盤×mult（與 techBarsFut 同口徑）。同代號多列取量最大者。
+const TECH_SNAP_ID = { TAIEX: "001", TPEx: "101" };
+const TECH_SNAP_FUT = { TX: "TXF", MTX: "MXF" };
+function techLiveBar(rows, id, lastD, mult){
+  const fut = mult > 0; let best = null;
+  if (!techDateOk(lastD)) return null;
+  for (const r of (Array.isArray(rows) ? rows : [])){
+    if (!r || String(fut ? r.futures_id : r.stock_id) !== id) continue;
+    const m = typeof r.date === "string" ? r.date.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/) : null;
+    if (!m || !techDateOk(m[1]) || !(m[1] > lastD)) continue;
+    const t = m[2];
+    if (fut ? !(t >= "08:45" && t <= "13:45") : !(t >= "09:00")) continue;
+    const o = techNum(r.open), h = techNum(r.high), l = techNum(r.low), c = techNum(r.close);
+    if (!(o > 0 && h > 0 && l > 0 && c > 0)) continue;
+    const v = techNum(r.total_volume), amt = techNum(r.total_amount);
+    const cand = { d: m[1], t, o, h: Math.max(h, o, c), l: Math.min(l, o, c), c, v: fut && v > 0 ? v : null,
+      a: fut ? (v > 0 ? v * c * mult : null) : (amt > 0 ? amt : null), live: true };
+    if (!best || (techNum(r.total_volume) || 0) > (best.vol || 0)) best = { ...cand, vol: v || 0 };
+  }
+  if (!best) return null;
+  const { vol, ...out } = best; return out;
+}
 // ---- tech-pure:end ----
 
 const TECH = { mode: "spot", code: "TAIEX", fut: "TX", per: "D", span: "1y", key: "", data: null, loading: false, err: "", warn: [], seq: 0 };
 function techTaipeiDate(offsetDays){ return new Date(Date.now() + 8 * 3600e3 + (offsetDays || 0) * 86400e3).toISOString().slice(0, 10); }
 // FinMind 通用查詢（token 走 query、只取記憶體 CRED；錯誤訊息只帶 FinMind 回的 msg 或 HTTP 狀態，不含網址）
-async function techFetch(dataset, params){
-  const p = new URLSearchParams({ dataset, ...params, token: fmToken() });
+// ep＝即時資料端點（只接受 TECH_SNAP_EPS 白名單；帶 ep 時不送 dataset），供盤中即時 K 棒用。
+const TECH_SNAP_API = TECH_API.replace(/data$/, ""), TECH_SNAP_EPS = ["taiwan_stock_tick_snapshot", "taiwan_futures_snapshot"];
+async function techFetch(dataset, params, ep){
+  if (ep && !TECH_SNAP_EPS.includes(ep)) throw new Error("端點不在白名單");
+  const p = new URLSearchParams({ ...(ep ? {} : { dataset }), ...params, token: fmToken() });
   let r;
-  try { r = await fetch(TECH_API + "?" + p.toString()); } catch (e){ throw new Error("連線失敗"); }
+  try { r = await fetch((ep ? TECH_SNAP_API + ep : TECH_API) + "?" + p.toString()); } catch (e){ throw new Error("連線失敗"); }
   let j = null; try { j = await r.json(); } catch (e){ /* 非 JSON */ }
   if (!r.ok || !j || (j.status && j.status !== 200)){
     const tk = fmToken(), msg = j && typeof j.msg === "string" ? (tk ? j.msg.split(tk).join("***") : j.msg).slice(0, 120) : "";   // 萬一上游在訊息裡回顯 token，先遮掉
@@ -5076,6 +5107,14 @@ async function techProvFetch(lastD){
   if (!techProvBar(ds, null, lastD) || prevTradingDay(ds.date) !== lastD) return null;
   let series = null; try { const j = await loadJSON(TECH_PROV_INTRA + ds.date + ".json"); if (j && j.date === ds.date) series = j.series; } catch (e){ /* 14:40 前尚未歸檔 */ }
   return techProvBar(ds, series, lastD);
+}
+// 盤中即時 K 棒：按查詢時讀一次快照；失敗只降級（回 err 由呼叫端加一句說明）。日期須恰為 lastD 的下一個交易日（中間缺日不補）。
+async function techLiveFetch(fut, id, lastD, mult){
+  let rows;
+  try { rows = await techFetch(null, { data_id: id }, fut ? "taiwan_futures_snapshot" : "taiwan_stock_tick_snapshot"); }
+  catch (e){ return { err: String((e && e.message) || "讀取失敗") }; }
+  const b = techLiveBar(rows, id, lastD, mult);
+  return { bar: b && prevTradingDay(b.d) === lastD ? b : null, empty: !rows.length };
 }
 function techKey(){ return TECH.mode === "spot" ? "spot:" + TECH.code : "fut:" + TECH.fut; }
 // 只在使用者按「查詢」／切換標的時呼叫；in-flight 以 TECH.seq 去重（晚到的舊請求不覆蓋新結果）
@@ -5111,6 +5150,8 @@ async function techQuery(){
       d.bars = techBarsFut(raw, TECH_FUT[futId].mult); d.name = TECH_FUT[futId].name;
     }
     if (d.bars.length < 30) throw new Error(d.bars.length ? "資料不足 30 個交易日，無法分析" : "查無資料（請確認代號，或該資料集需較高的 FinMind 方案）");
+    const liveFut = TECH.mode === "fut", liveId = liveFut ? TECH_SNAP_FUT[TECH.fut] : (TECH_SNAP_ID[TECH.code] || TECH.code), liveLastD = d.bars[d.bars.length - 1].d;
+    const liveP = techLiveFetch(liveFut, liveId, liveLastD, liveFut ? TECH_FUT[TECH.fut].mult : 0);
     if (futId){
       d.futId = futId;
       const lastD = d.bars[d.bars.length - 1].d;
@@ -5121,6 +5162,10 @@ async function techQuery(){
       if (fi === "ERR") warn.push("外資期貨未平倉讀取失敗：該段不顯示。"); else d.foreign = techForeign(fi, futId);
       if (op === "ERR") warn.push("選擇權未平倉讀取失敗：該項不列入。"); else { d.opt = techOptOi(op, lastD, d.bars[d.bars.length - 1].c); d.optDate = lastD; }
     }
+    const lv = await liveP;
+    if (lv.err) warn.push(`盤中即時資料讀取失敗（${lv.err}）：K 線只到 ${liveLastD}。`);
+    else if (lv.bar) d.live = lv.bar;
+    else if (lv.empty && liveFut) warn.push(`FinMind 即時快照查無 ${liveId}：本標的不顯示盤中那一根。`);
     if (seq !== TECH.seq) return;
     TECH.data = d; TECH.warn = warn;
   } catch (e){
@@ -5132,7 +5177,9 @@ async function techQuery(){
 }
 // K 線圖（SVG）：K 棒＋月線／季線／年線＋支撐壓力帶（各取最近 4 檔）＋右側分價成交橫條＋下方成交金額柱＋外資淨未平倉線
 function techSvg(A, d){
-  const bars = A.pbars, n = bars.length; if (n < 2) return "";
+  // 盤中那一根只在這裡併進畫面（週／月 K 併進當週／當月那根），A 的價位計算不含它；淡色標示
+  const bars = d.live ? techAgg([...A.win, d.live], A.per) : A.pbars, n = bars.length; if (n < 2) return "";
+  const liveI = d.live ? n - 1 : -1;
   // 窄螢幕改用較窄的座標系（字級以 SVG 單位計，座標系窄＝實際字較大）
   const narrow = typeof window !== "undefined" && window.innerWidth <= 520;
   const W = narrow ? 400 : 720, PL = 4, PR = narrow ? 96 : 150, PW = narrow ? 40 : 70, T = 8, HK = narrow ? 250 : 300, HV = narrow ? 46 : 56, G = 14;
@@ -5171,7 +5218,7 @@ function techSvg(A, d){
   }
   // K 棒
   bars.forEach((b, i) => {
-    const up = b.c >= b.o, cls = up ? "tech-ku" : "tech-kd", xc = x(i);
+    const up = b.c >= b.o, cls = (up ? "tech-ku" : "tech-kd") + (i === liveI ? " tech-klv" : ""), xc = x(i);
     g += `<line x1="${f1(xc)}" y1="${f1(y(b.h))}" x2="${f1(xc)}" y2="${f1(y(b.l))}" class="${cls}"/>`;
     if (bw >= 1.6) g += `<rect x="${f1(xc - bw / 2)}" y="${f1(y(Math.max(b.o, b.c)))}" width="${f1(bw)}" height="${f1(Math.max(0.8, Math.abs(y(b.o) - y(b.c))))}" class="${cls}"/>`;
   });
@@ -5179,7 +5226,7 @@ function techSvg(A, d){
   g += `<line x1="${PL}" y1="${f1(y(A.price))}" x2="${x1 + PW}" y2="${f1(y(A.price))}" class="tech-px"/>`;
   // 成交金額柱
   const vy0 = T + HK + G, mv = Math.max(...bars.map(b => techW(b)), 1);
-  bars.forEach((b, i) => { const h = techW(b) / mv * HV; g += `<rect x="${f1(x(i) - bw / 2)}" y="${f1(vy0 + HV - h)}" width="${f1(bw)}" height="${f1(Math.max(0.5, h))}" class="${b.c >= b.o ? "tech-ku" : "tech-kd"}" opacity=".7"/>`; });
+  bars.forEach((b, i) => { const h = techW(b) / mv * HV; g += `<rect x="${f1(x(i) - bw / 2)}" y="${f1(vy0 + HV - h)}" width="${f1(bw)}" height="${f1(Math.max(0.5, h))}" class="${b.c >= b.o ? "tech-ku" : "tech-kd"}" opacity="${i === liveI ? ".3" : ".7"}"/>`; });
   g += `<text x="${x1 + 4}" y="${vy0 + 10}" class="tech-tk">${d.kind === "fut" ? "名目金額" : "成交金額"}</text>`;
   // 外資淨未平倉線
   if (fs){
@@ -5191,7 +5238,7 @@ function techSvg(A, d){
       g += `<text x="${x1 + 4}" y="${fy0 + 10}" class="tech-tk">外資淨未平倉</text><text x="${x1 + 4}" y="${fy0 + 22}" class="tech-tk">${esc(techSigned(vv[vv.length - 1], 0))} 口</text>`;
     }
   }
-  g += `<text x="${PL}" y="${H - 4}" class="tech-tk">${esc(bars[0].d)}</text><text x="${x1}" y="${H - 4}" text-anchor="end" class="tech-tk">${esc(bars[n - 1].d)}</text>`;
+  g += `<text x="${PL}" y="${H - 4}" class="tech-tk">${esc(bars[0].d)}</text><text x="${x1}" y="${H - 4}" text-anchor="end" class="tech-tk">${esc(bars[n - 1].d)}${liveI >= 0 ? "（盤中）" : ""}</text>`;
   return `<svg class="tech-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="K 線圖與支撐壓力帶">${g}</svg>`;
 }
 function techZoneHtml(q, cls){
@@ -5229,6 +5276,7 @@ function techNotesHtml(d){
     + (fut ? `<p>期貨為近月連續日 K（一般交易時段，每日取成交量最大的月契約）；換月日不判缺口，但轉折與均線仍含換月價差。夜盤高低取 FinMind 同日期列的盤後時段，即該日日盤開盤前的那一段夜盤（前一晚至當日清晨）。資料最多 2 年，不計十年線。</p>`
            : `<p>個股價位以還原價計算（最新一根等於原始價、歷史回溯調整），因此歷史價位與當時看盤軟體的原始價不同。十年線＝2400 日均線，上市未滿 2400 個交易日不顯示。加權指數的當日日 K 在 FinMind 發布前（通常要到晚間）以家族即時站的收盤定格檔暫補一根，畫面會標「盤後暫補」；其高低、開盤與成交金額與官方值略有出入，樞軸點與當日相關價位會隨官方值發布而微調。</p>`)
     + `<p>外資淨未平倉＝外資多方未平倉口數減空方未平倉口數（FinMind 期貨三大法人），只用於加權指數與期貨（櫃買指數不套用），屬描述，不改變價位歸類。選擇權只取最近到期的一個契約與最近到期的月契約（一般時段），兩者依履約價加總；買權只看現價以上 15% 內、賣權只看現價以下 15% 內，兩側各列未平倉前 3 大履約價（到期日以第幾個週三／週五推算，未計假日順延）。口數相近代表部位分散，單一履約價的參考性較低。</p>`
+    + `<p>盤中那一根取自 FinMind 即時快照（Sponsor 等級；現貨約 10 秒、期貨約 30 秒更新一次），只在按查詢時讀一次、不自動更新，要看最新值請再按一次查詢。它以淡色畫在圖上，不計入任何價位、均線、樞軸點與成交量比較；當晚 FinMind 發布日 K 後再查，即為正式的一根。${fut ? "期貨只收一般交易時段（08:45–13:45），夜盤開始後到正式日 K 發布前不顯示；快照的契約月份可能與日 K 所選的近月不同（換月前後）。" : "個股盤中那根為原始價，除權息當天與前一日的還原價不連續。"}</p>`
     + `<p>以上均無回測依據。</p></details>`;
 }
 function techRender(){
@@ -5256,12 +5304,13 @@ function techRender(){
       h += `<div class="tech-sum"><div class="tech-name">${esc(title)}</div>`
         + `<div class="tech-pxrow"><b>${esc(techFmt(A.price))}</b><span class="${chg == null ? "mut" : techCls(chg)}">${esc(techPct(chg))}</span>`
         + `<span class="tech-sub">${d.kind === "fut" ? "名目金額" : "成交金額"} ${esc(techYi(A.lastAmt))}` + (A.amt20 && A.lastAmt ? `（20 日均的 ${(A.lastAmt / A.amt20).toFixed(2)} 倍）` : "") + `</span></div>`
+        + (d.live ? `<div class="tech-live"><span>盤中 ${esc(d.live.d.slice(5).replace("-", "/"))} ${esc(d.live.t)}</span><b>${esc(techFmt(d.live.c))}</b><span class="${techCls(d.live.c - A.price)}">${esc(techPct(d.live.c / A.price * 100 - 100))}</span><span class="tech-sub">不計入價位計算</span></div>` : "")
         + `<div class="tech-near"><div class="tech-ns"><span>最近支撐</span><b>${s0 ? esc(techZoneText(s0)) : "—"}</b><i>${s0 ? esc(techPct(s0.dist)) + "・" + s0.kinds + " 種方法" : "區間內無"}</i></div>`
         + `<div class="tech-nr"><span>最近壓力</span><b>${r0 ? esc(techZoneText(r0)) : "—"}</b><i>${r0 ? esc(techPct(r0.dist)) + "・" + r0.kinds + " 種方法" : "區間內無"}</i></div></div>`
         + (A.zones.at.length ? `<div class="tech-atnote">現價位於 ${A.zones.at.map(q => esc(techZoneText(q))).join("、")} 區間內（${A.zones.at.map(q => [...new Set(q.items.map(i => TECH_KIND[i.kind]))].join("／")).map(esc).join("；")}）</div>` : "")
         + `</div>`;
       h += `<div class="tech-chart">${techSvg(A, d)}<div class="tech-leg"><i class="tech-sw tech-m20"></i>月線<i class="tech-sw tech-m60"></i>季線<i class="tech-sw tech-m240"></i>年線`
-        + `<i class="tech-sw tech-zs"></i>支撐帶<i class="tech-sw tech-zr"></i>壓力帶<i class="tech-sw tech-pf"></i>分價成交</div></div>`;
+        + `<i class="tech-sw tech-zs"></i>支撐帶<i class="tech-sw tech-zr"></i>壓力帶<i class="tech-sw tech-pf"></i>分價成交` + (d.live ? `<i class="tech-sw tech-klv"></i>盤中（淡色，不計入）` : "") + `</div></div>`;
       h += `<div class="tech-two">` + techZonesHtml("壓力", A.zones.res, "tech-r", "所選區間內，現價上方沒有算出價位") + techZonesHtml("支撐", A.zones.sup, "tech-s", "所選區間內，現價下方沒有算出價位") + `</div>`;
       // 外資未平倉
       if (d.futId){
