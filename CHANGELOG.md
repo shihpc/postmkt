@@ -11,7 +11,8 @@
   （`taiwan_stock_tick_snapshot`／`taiwan_futures_snapshot`，網址由 `TECH_API` 推得，CSP 未改）。盤中那一根只在 `techSvg` 併進畫面、
   淡色標示，摘要卡多一列盤中價；`techAnalyze` 與各價位計算不含它。
 - `docs/tech-levels.md` §1、§2b；`tests/test_tech_frontend.mjs` 加 2 項。
-- 未驗證：真實快照（本環境無 token）；小台 `MXF` 是否有資料。
+- 未驗證：真實快照（本環境無 token）；小台 `MXF` 是否有資料；期貨快照開高低是否含夜盤；token 放 query 對快照端點是否可用。
+- 獨立驗收修正：期貨快照的 `futures_id` 是契約層級代號（`TXFR1`／`TXFF3`…），原本以 `TXF` 完全相等比對會永遠查無，改為收 `R1` 與單一月份代號。
 
 ## 2026-12-15 說明檔：備援班用途、同步清單與憑證區段核對
 

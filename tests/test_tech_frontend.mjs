@@ -287,11 +287,14 @@ ok("techLiveBar（2026-12-16）：盤中快照→當天一根；只收晚於最�
   assert.equal(S.techLiveBar([idx], "001", "bad"), null); assert.equal(S.techLiveBar(null, "001", "2026-12-15"), null);
   const fix = R(S.techLiveBar([{ ...idx, high: 28050, low: 28020, total_amount: 0 }], "001", "2026-12-15"));   // 高低以開收修正、金額缺記 null
   assert.equal(fix.h, 28100); assert.equal(fix.l, 28000); assert.equal(fix.a, null);
-  const f = { futures_id: "TXF", date: "2026-12-16 10:30:00", open: 28050, high: 28200, low: 28000, close: 28150, total_volume: 40000 };
+  const f = { futures_id: "TXFF3", date: "2026-12-16 10:30:00", open: 28050, high: 28200, low: 28000, close: 28150, total_volume: 40000 };
   const fb = R(S.techLiveBar([{ ...f, total_volume: 900 }, f], "TXF", "2026-12-15", 200));
   assert.equal(fb.v, 40000); assert.equal(fb.a, 40000 * 28150 * 200);
   assert.equal(S.techLiveBar([{ ...f, date: "2026-12-16 15:10:00" }], "TXF", "2026-12-15", 200), null);   // 夜盤不收
   assert.equal(S.techLiveBar([{ ...f, date: "2026-12-16 08:44:00" }], "TXF", "2026-12-15", 200), null);
+  assert.equal(R(S.techLiveBar([{ ...f, futures_id: "TXFR1" }], "TXF", "2026-12-15", 200)).c, 28150);   // 近月連續代號
+  for (const bad of ["TXFF3/G3", "TXFX3", "TXFF", "MXFF3", "TX"]) assert.equal(S.techLiveBar([{ ...f, futures_id: bad }], "TXF", "2026-12-15", 200), null, bad);
+  assert.equal(R(S.techLiveBar([{ ...f, futures_id: "TXFC4", total_volume: 2 }, f], "TXF", "2026-12-15", 200)).v, 40000);   // 遠月量小、取近月
   assert.equal(S.techLiveBar([f], "TXF", "2026-12-15"), null);                           // 無 mult＝現貨路徑，比 stock_id → 查無
 });
 
