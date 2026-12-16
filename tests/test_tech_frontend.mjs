@@ -367,6 +367,7 @@ ok("盤中即時 K 棒只在按查詢時讀、只畫不算（2026-12-16 裁定�
   const rf = sec.slice(sec.indexOf("function techRender(){"), sec.indexOf("// 事件：document 級委派"));
   assert.ok(rf.includes("techAnalyze(d.bars,") && !rf.includes("d.live]") && rf.includes("不計入價位計算"));
   assert.ok(sec.includes("const bars = d.live ? techAgg([...A.win, d.live], A.per) : A.pbars"));
+  assert.ok(sec.includes('class="tech-lvtag">盤中</text>') && !html.includes("tech-klv"), "盤中那一根用一般顏色、頂端標盤中（2026-12-16 改裁定不用淡色）");
 });
 
 ok("index.html 內嵌 script 整段可編譯", () => {

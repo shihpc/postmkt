@@ -211,7 +211,7 @@
   （總入口 `function techAnalyze`）。現貨（指數／個股／ETF）與期貨（TX／MTX）的支撐壓力價位；**資料即時查 FinMind**
   （token 走 query、只在記憶體；切 tab 零請求、按查詢才發），不讀持股清單、不加 hash key。加權指數當日 K 在 FinMind 發布前以
   即時站定格檔暫補（`techProvFetch`，畫面標「盤後暫補」）。當天盤中那一根讀 FinMind 即時快照（`techLiveFetch`／`techLiveBar`，
-  只在按查詢時讀、不輪詢；**只畫在圖上（淡色），不進 `techAnalyze` 任何計算**，2026-12-16 裁定）。**使用者裁定本 tab 不標「未經回測」句、不訂
+  只在按查詢時讀、不輪詢；**只畫在圖上（標「盤中」），不進 `techAnalyze` 任何計算**，2026-12-16 裁定）。**使用者裁定本 tab 不標「未經回測」句、不訂
   到期日**（同檔 §1）。硬約束：不做綜合強度分數；支撐帶藍、壓力帶琥珀；CSS `.tech-*`。測試 `tests/test_tech_frontend.mjs`。
 
 存檔對應：「佈局」節同名各 tab 段（含口徑細節、實測與更正史）。
