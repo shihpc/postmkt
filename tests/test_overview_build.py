@@ -1016,7 +1016,8 @@ def test_s9_streak_same_day_rebuild_is_idempotent(tmp_path):
     assert sorted(p.name for p in dd.iterdir()) == ["2026-11-11.json", "2026-11-12.json"]
     # 本日快照就算被改成含別的鍵，也不影響本日的 streak（不讀自己）
     dp.write_text(json.dumps(s9_snap("2026-11-12", ["不存在"], ["9999"]), ensure_ascii=False), encoding="utf-8")
-    assert bo.main(args) == 0 and load(dp) == a and prev.read_bytes() == prev_raw
+    # 這次會真的重寫本日檔，generated_at 是牆鐘時間，跨秒即不同（2026-12-16 CI 實見），比對時排除
+    assert bo.main(args) == 0 and bo.strip_gen(load(dp)) == bo.strip_gen(a) and prev.read_bytes() == prev_raw
 
 
 def s9_c_inp():
