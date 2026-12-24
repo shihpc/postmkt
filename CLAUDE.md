@@ -222,6 +222,7 @@
 - `build_summary.py`（AI 彙總自動場）2026-12-11 停跑、2026-12-13 刪除（含 `tests/test_summary_*.py`）；`data/summary/` 舊檔留存，
   前端已不讀（`docs/backlog.md`）。
 - `src/build_diag.py` → `data/diag/diag.json`（持股診斷素材庫；cache.json 走 actions/cache 不進 git）。
+  到齊檢查、快取裁切與檔數下限見 `docs/diag-completeness.md`。
 - `src/build_mktbal.py` → `data/market_balance_history.json`（大盤餘額）。
 - `src/build_screen.py` → `data/screen/screen.json`（選股：TradingView 初篩＋鉅亨 FactSet 預估 EPS／目標價／
   評等＋diag 合併；掛在 diag workflow 後段，`continue-on-error`）。

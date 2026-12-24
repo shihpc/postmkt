@@ -62,6 +62,13 @@ BACKFILL_DAYS = 100    # 首跑（無快取）價量回補日曆天數
 REV_MONTHS = 26        # 月營收保留月數（YoY 連續成長/衰退最多可判 ~14 個月）
 VAL_CAP = 100          # 估值/除權息（PER 3年百分位＋股利公告）每晚輪替刷新檔數
 VAL_STALE_DAYS = 14    # 估值/除權息超過 N 天沒查過才重查
+# ---- 完整性檢查（2026-12-25，修上櫃股自 12-16 起消失；docs/diag-completeness.md） ----
+CACHE_V = 2            # 快取版本：與 cache.json 的 "v" 不同 -> 全市場 panel（價量/法人/餘額/營收）整批重建一次
+PANEL_KEYS = ("price", "inst", "mg", "sb", "rev")   # 重建範圍；hold／val 是單檔輪替快取，保留
+GATE_TOP = 200         # 每市場取前一交易日成交值前 N 檔當「應該有資料」的核心名單
+GATE_MIN = 0.9         # 核心名單到齊率門檻（近 60 日實測上市／上櫃最低皆 0.995）
+GATE_GRACE_DAYS = 3    # 只擋最近 N 個日曆日；更舊的缺口視為來源永久缺料，記警告後放行，免得快取永遠停住
+MIN_TWSE, MIN_TPEX = 600, 300   # diag.json 上市／上櫃檔數下限（實測 11～12 月約 690／370）
 SAMPLE_CODES = ["2330", "2317", "2603", "3231"]
 
 # 回補窗（日曆日）——full 與 --sample 兩條路徑共用同一組常數，避免兩邊各寫一份
@@ -133,6 +140,53 @@ def _append_panel(cache_sec: dict, date: str, day_map: dict, fields: int):
                 arr.append(None)
 
 
+def _valid_code(code: str) -> bool:
+    """宇宙只收 4 碼純數字（個股與 0050～0057）。類股指數（classify 內的 Electronic 等）與 00xxx ETF
+    自資料日 08-17 起就不在宇宙（docs/diag-backtest-spec.md §2.5），重建快取時維持同一口徑、不讓它們混回來。"""
+    return len(code) == 4 and code.isdigit()
+
+
+def _core_codes(price_sec: dict, cls_map: dict) -> dict:
+    """各市場「應該有資料」的核心名單：價量 panel 末日成交值前 GATE_TOP 檔。
+    回傳 {"twse":[...], "tpex":[...]}；某市場不足 GATE_TOP 檔（快取殘缺、classify 讀不到）就不放，不做假檢查。"""
+    if not (price_sec.get("dates") or []):
+        return {}
+    pool: dict[str, list] = {"twse": [], "tpex": []}
+    for code, arr in (price_sec.get("stocks") or {}).items():
+        m = (cls_map.get(code) or {}).get("t")
+        if m in pool and _valid_code(code) and arr[0][-1] is not None:
+            pool[m].append((arr[2][-1] or 0, code))
+    return {m: [c for _, c in sorted(v, reverse=True)[:GATE_TOP]]
+            for m, v in pool.items() if len(v) >= GATE_TOP}
+
+
+def _day_complete(day_map: dict, core: dict, prev_has=None) -> tuple[bool, dict]:
+    """單日全市場資料是否到齊：逐市場看核心名單的到齊率，任一市場 < GATE_MIN 就算沒到齊。
+    prev_has：餘額 panel 用，只比對前一日就有資料的代號（不是每檔都能融資／借券）。"""
+    rate = {}
+    for m, codes in core.items():
+        cs = [c for c in codes if prev_has is None or c in prev_has]
+        if len(cs) < 20:
+            continue
+        rate[m] = round(sum(1 for c in cs if c in day_map) / len(cs), 3)
+    return all(v >= GATE_MIN for v in rate.values()), rate
+
+
+def _gate(tag: str, d: str, day_map: dict, core: dict, today: dt.date, prev_has=None) -> bool:
+    """True＝可寫入 panel。沒到齊且在 GATE_GRACE_DAYS 內 -> False（呼叫端須停在這一天，等下一班補）。"""
+    ok, rate = _day_complete(day_map, core, prev_has)
+    if ok:
+        return True
+    old = (today - dt.date.fromisoformat(d)).days > GATE_GRACE_DAYS
+    print(f"::warning::{tag} {d} 資料未到齊（到齊率 {rate}），" + ("已逾寬限、照收" if old else "本班不寫入，等下一班"))
+    return old
+
+
+def _last_with_data(sec: dict) -> set:
+    """一維 panel 末日有值的代號。"""
+    return {c for c, a in (sec.get("stocks") or {}).items() if a and a[-1] is not None}
+
+
 def _trim_panel(cache_sec: dict, keep: int, fields: int):
     dates = cache_sec.get("dates", [])
     if len(dates) > keep:
@@ -168,7 +222,7 @@ def _missing_dates(cached_dates: list, today: dt.date, backfill_days: int) -> li
     return out
 
 
-def update_price_cache(cache: dict, today: dt.date) -> dict | None:
+def update_price_cache(cache: dict, today: dt.date, cls_map: dict | None = None) -> dict | None:
     """價量 panel：TaiwanStockPrice 全市場逐日增量。每檔 3 條陣列：
     [收盤, 成交量(張), 成交值(千元)]。失敗且快取也空 -> None（宇宙無從建立）。"""
     sec = cache.setdefault("price", {})
@@ -187,6 +241,9 @@ def update_price_cache(cache: dict, today: dt.date) -> dict | None:
                     round((r.get("Trading_Volume") or 0) / 1000),
                     round((r.get("Trading_money") or 0) / 1000),
                 ]
+            if not _gate("price", d, {c: 1 for c, v in day.items() if v[0] is not None},
+                         _core_codes(sec, cls_map or {}), today):
+                break
             _append_panel(sec, d, day, fields=3)
             print(f"  price {d}: {len(day)} 檔")
         _trim_panel(sec, PRICE_DAYS, fields=3)
@@ -195,7 +252,7 @@ def update_price_cache(cache: dict, today: dt.date) -> dict | None:
     return sec if sec.get("dates") else None
 
 
-def update_inst_cache(cache: dict, today: dt.date):
+def update_inst_cache(cache: dict, today: dt.date, core: dict | None = None):
     """法人 panel：TaiwanStockInstitutionalInvestorsBuySell 全市場逐日增量。
     每檔 2 條陣列：[外資買賣超(張), 投信買賣超(張)]（外資含外資自營）。"""
     sec = cache.setdefault("inst", {})
@@ -217,6 +274,8 @@ def update_inst_cache(cache: dict, today: dt.date):
                 elif name == "Investment_Trust":
                     day[code][1] = t + net
             day = {c: [round(v[0]), round(v[1])] for c, v in day.items()}
+            if not _gate("inst", d, day, core or {}, today):
+                break
             _append_panel(sec, d, day, fields=2)
             print(f"  inst {d}: {len(day)} 檔")
         _trim_panel(sec, INST_DAYS, fields=2)
@@ -225,7 +284,7 @@ def update_inst_cache(cache: dict, today: dt.date):
     return sec
 
 
-def update_balance_cache(cache: dict, key: str, dataset: str, pick, today: dt.date):
+def update_balance_cache(cache: dict, key: str, dataset: str, pick, today: dt.date, core: dict | None = None):
     """餘額 panel（融資 mg／借券 sb）：全市場逐日增量，每檔一維陣列＝餘額(張)。"""
     sec = cache.setdefault(key, {})
     try:
@@ -238,6 +297,8 @@ def update_balance_cache(cache: dict, key: str, dataset: str, pick, today: dt.da
                 code = r.get("stock_id", "")
                 if code:
                     day[code] = pick(r)
+            if sec.get("dates") and not _gate(key, d, day, core or {}, today, _last_with_data(sec)):
+                break
             _append_panel(sec, d, day, fields=1)
             print(f"  {key} {d}: {len(day)} 檔")
         _trim_panel(sec, BAL_DAYS, fields=1)
@@ -480,6 +541,8 @@ def fetch_disposal(today: dt.date) -> tuple[dict, set, bool]:
         disp_ok = False
     j = hit("https://openapi.twse.com.tw/v1/announcement/notice")
     if isinstance(j, list):
+        # at 欄自 07-17 起從未非零（docs/diag-backtest-spec.md §2.4）；印原始列數與欄名以判斷是空清單還是欄名不符
+        print(f"  notice 原始 {len(j)} 列，欄名 {list(j[0]) if j and isinstance(j[0], dict) else None}")
         for r in j:
             code = (r.get("Code") or "").strip()
             if code:
@@ -822,6 +885,84 @@ def fetch_sample(codes, today):
     return price_sec, inst, mg, sb, hold, rev_sec, per_map, val_map
 
 
+# ---------- 完整性（docs/diag-completeness.md） ----------
+
+def select_universe(stocks: dict) -> tuple[list, set]:
+    """回傳 (宇宙代號依流動性由大到小, 快取要保留的代號)。
+    keep 只看流動性、不看「末日有沒有收盤」也不要求滿 5 天——舊版兩者都要求，
+    缺一天資料或剛進快取的代號當晚就被刪、隔天又只有 1 天，永遠回不來（自我延續的排除）。"""
+    scored, liquid = [], []
+    for code, arr in stocks.items():
+        if not _valid_code(code):
+            continue
+        aw = _win_loose(arr[2], 20, min_n=1)
+        if not aw:
+            continue
+        liquid.append((sum(aw) / len(aw), code))
+        if len(aw) >= 5 and arr[0][-1] is not None:
+            scored.append(liquid[-1])
+    scored.sort(reverse=True)
+    liquid.sort(reverse=True)
+    return [c for _, c in scored[:UNIVERSE_N]], {c for _, c in liquid[:CACHE_N]}
+
+
+def migrate_cache(cache: dict) -> tuple[dict, dict]:
+    """快取版本不符 -> 丟掉全市場 panel 重建。回傳 (cache, 重建前各 panel 末日)；沒重建時後者為 {}。"""
+    if not cache or cache.get("v") == CACHE_V:
+        cache["v"] = CACHE_V
+        return cache, {}
+    old = {}
+    for k in PANEL_KEYS:
+        sec = cache.pop(k, None) or {}
+        old[k] = (sec.get("dates") or sec.get("months") or [""])[-1]
+    cache["v"] = CACHE_V
+    print(f"  快取改版 -> v{CACHE_V}，全市場 panel 重建（重建前末日 {old}）")
+    return cache, old
+
+
+def check_rebuild(cache: dict, old: dict) -> None:
+    """重建途中 API 失敗時各 update_* 只印訊息、留下半套資料；此處擋下，讓本班失敗、舊快取與舊 diag.json 不動。"""
+    for k, last in old.items():
+        sec = cache.get(k) or {}
+        now = (sec.get("dates") or sec.get("months") or [""])[-1]
+        if now < last:
+            raise RuntimeError(f"快取重建未完成：{k} 只到 {now or '空'}（重建前 {last}），本班不輸出")
+
+
+def coverage(stocks: dict, cls_map: dict) -> dict:
+    """輸出檔數依市場別（classify 的 t）；讀不到 classify 時全落在 other。"""
+    out = {"twse": 0, "tpex": 0, "other": 0}
+    for c in stocks:
+        t = (cls_map.get(c) or {}).get("t")
+        out[t if t in ("twse", "tpex") else "other"] += 1
+    return out
+
+
+def health_problems(diag: dict) -> list:
+    """diag.json 是否缺了一整塊市場。用固定下限而非「跟昨天比」——跟昨天比，壞掉第二天起就變成新常態。"""
+    cov = diag.get("coverage") or {}
+    out = []
+    if (cov.get("twse") or 0) < MIN_TWSE:
+        out.append(f"上市 {cov.get('twse')} 檔 < {MIN_TWSE}")
+    if (cov.get("tpex") or 0) < MIN_TPEX:
+        out.append(f"上櫃 {cov.get('tpex')} 檔 < {MIN_TPEX}")
+    return out
+
+
+def run_check(path: Path) -> int:
+    """workflow 在 commit 之後呼叫：有缺就讓 job 轉紅（notify-failure 開 issue）。"""
+    d = json.loads(path.read_text(encoding="utf-8"))
+    bad = health_problems(d)
+    # 凌晨備援班是當日最後一班：到這時資料日仍落後盤後主檔＝被到齊檢查擋下後一直沒補上，要告警；
+    # 晚間班落後屬正常（Worker 每 5 分鐘會再觸發），不在此處報
+    if dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).hour < 12 and (d.get("pm_date") or "") > (d.get("date") or ""):
+        bad.append(f"資料日 {d.get('date')} 落後盤後主檔 {d.get('pm_date')}")
+    print(f"diag 完整性：資料日 {d.get('date')}，{d.get('coverage')} -> {'；'.join(bad) or 'OK'}")
+    if bad:
+        print("::error::diag.json 檔數異常：" + "；".join(bad))
+    return 1 if bad else 0
+
+
 # ---------- 主流程 ----------
 
 def main() -> None:
@@ -829,7 +970,10 @@ def main() -> None:
     ap.add_argument("--sample", nargs="?", const=",".join(SAMPLE_CODES), default=None,
                     help="本地驗證模式：逗號分隔代號（預設 %s）" % ",".join(SAMPLE_CODES))
     ap.add_argument("--out", default=None, help="輸出路徑（預設 data/diag/diag.json）")
+    ap.add_argument("--check", action="store_true", help="只檢查既有 diag.json 的上市／上櫃檔數，異常回傳 1")
     args = ap.parse_args()
+    if args.check:
+        raise SystemExit(run_check(Path(args.out) if args.out else OUT_PATH))
     sample = bool(args.sample)
     out_path = Path(args.out) if args.out else OUT_PATH
     today = taipei_today()
@@ -871,30 +1015,24 @@ def main() -> None:
         universe = [c for c in codes if c in price_sec["stocks"]]
         cache = None
     else:
-        cache = load_cache()
+        cache, rebuilt_from = migrate_cache(load_cache())
         print("== 價量 panel（增量） ==")
-        price_sec = update_price_cache(cache, today)
+        price_sec = update_price_cache(cache, today, cls_map)
         if not price_sec:
             raise RuntimeError("價量資料抓取失敗且無快取，無法建立宇宙")
+        # 其餘 panel 不得超前價量末日（價量被完整性檢查擋下時，法人先走一天會讓欄位錯位）
+        upto = min(today, dt.date.fromisoformat(price_sec["dates"][-1]))
+        core = _core_codes(price_sec, cls_map)
         print("== 法人 panel（增量） ==")
-        inst_sec = update_inst_cache(cache, today)
+        inst_sec = update_inst_cache(cache, upto, core)
         print("== 融資/借券餘額 panel（增量） ==")
         mg_sec = update_balance_cache(cache, "mg", "TaiwanStockMarginPurchaseShortSale",
-                                      lambda r: r.get("MarginPurchaseTodayBalance") or 0, today)
+                                      lambda r: r.get("MarginPurchaseTodayBalance") or 0, upto, core)
         sb_sec = update_balance_cache(cache, "sb", "TaiwanDailyShortSaleBalances",
-                                      lambda r: round((r.get("SBLShortSalesCurrentDayBalance") or 0) / 1000), today)
+                                      lambda r: round((r.get("SBLShortSalesCurrentDayBalance") or 0) / 1000), upto, core)
 
-        # 宇宙：20日日均成交值前 UNIVERSE_N 檔（上市＋上櫃；排除權證等非 classify/非4碼代號）
-        scored = []
-        for code, arr in price_sec["stocks"].items():
-            if not (code in cls_map or (len(code) == 4 and code.isdigit())):
-                continue
-            aw = _win_loose(arr[2], 20, min_n=5)
-            if aw and arr[0][-1] is not None:
-                scored.append((sum(aw) / len(aw), code))
-        scored.sort(reverse=True)
-        universe = [c for _, c in scored[:UNIVERSE_N]]
-        keep = {c for _, c in scored[:CACHE_N]}
+        # 宇宙：20日日均成交值前 UNIVERSE_N 檔（上市＋上櫃＋興櫃個股；口徑見 _valid_code）
+        universe, keep = select_universe(price_sec["stocks"])
         price_sec["stocks"] = {c: a for c, a in price_sec["stocks"].items() if c in keep}
         print(f"  宇宙 {len(universe)} 檔（快取保留 {len(price_sec['stocks'])} 檔）")
 
@@ -902,6 +1040,7 @@ def main() -> None:
         hold_sec = update_holding_cache(cache, universe, today)
         print("== 月營收 panel（增量） ==")
         rev_sec = update_rev_cache(cache, today)
+        check_rebuild(cache, rebuilt_from)
         print("== 估值當日值（全市場單日） ==")
         _, per_map = fetch_per_daily(today)
         print("== 估值百分位/除權息（單檔輪替刷新） ==")
@@ -936,6 +1075,7 @@ def main() -> None:
         "generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
         "mode": "sample" if sample else "full",
         "n": len(stocks),
+        "coverage": coverage(stocks, cls_map),
         "pm_date": pm_date,
         # 子期2 待辦註記：TPEx 官方 OpenAPI（swagger 2026-07 查證）無上櫃「注意股」端點，
         # at 欄位僅涵蓋 TWSE；補上櫃注意股列待辦
