@@ -65,8 +65,8 @@ VAL_STALE_DAYS = 14    # 估值/除權息超過 N 天沒查過才重查
 # ---- 完整性檢查（2026-12-25，修上櫃股自 12-16 起消失；docs/diag-completeness.md） ----
 CACHE_V = 2            # 快取版本：與 cache.json 的 "v" 不同 -> 全市場 panel（價量/法人/餘額/營收）整批重建一次
 PANEL_KEYS = ("price", "inst", "mg", "sb", "rev")   # 重建範圍；hold／val 是單檔輪替快取，保留
-GATE_TOP = 200         # 每市場取前一交易日成交值前 N 檔當「應該有資料」的核心名單
-GATE_MIN = 0.9         # 核心名單到齊率門檻（近 60 日實測上市／上櫃最低皆 0.995）
+GATE_TOP = {"twse": 200, "tpex": 200, "emerging": 50}   # 各市場取前一交易日成交值前 N 檔當「應該有資料」的核心名單
+GATE_MIN = 0.9         # 核心名單到齊率門檻（taiwan-flows 195 個交易日實測上市／上櫃最低皆 0.99）
 GATE_GRACE_DAYS = 3    # 只擋最近 N 個日曆日；更舊的缺口視為來源永久缺料，記警告後放行，免得快取永遠停住
 MIN_TWSE, MIN_TPEX = 600, 300   # diag.json 上市／上櫃檔數下限（實測 11～12 月約 690／370）
 SAMPLE_CODES = ["2330", "2317", "2603", "3231"]
@@ -148,16 +148,16 @@ def _valid_code(code: str) -> bool:
 
 def _core_codes(price_sec: dict, cls_map: dict) -> dict:
     """各市場「應該有資料」的核心名單：價量 panel 末日成交值前 GATE_TOP 檔。
-    回傳 {"twse":[...], "tpex":[...]}；某市場不足 GATE_TOP 檔（快取殘缺、classify 讀不到）就不放，不做假檢查。"""
+    回傳 {"twse":[...], "tpex":[...], "emerging":[...]}（法人不含興櫃，呼叫端自行拿掉）；某市場不足 GATE_TOP 檔（快取殘缺、classify 讀不到）就不放，不做假檢查。"""
     if not (price_sec.get("dates") or []):
         return {}
-    pool: dict[str, list] = {"twse": [], "tpex": []}
+    pool: dict[str, list] = {m: [] for m in GATE_TOP}
     for code, arr in (price_sec.get("stocks") or {}).items():
         m = (cls_map.get(code) or {}).get("t")
         if m in pool and _valid_code(code) and arr[0][-1] is not None:
             pool[m].append((arr[2][-1] or 0, code))
-    return {m: [c for _, c in sorted(v, reverse=True)[:GATE_TOP]]
-            for m, v in pool.items() if len(v) >= GATE_TOP}
+    return {m: [c for _, c in sorted(v, reverse=True)[:GATE_TOP[m]]]
+            for m, v in pool.items() if len(v) >= GATE_TOP[m]}
 
 
 def _day_complete(day_map: dict, core: dict, prev_has=None) -> tuple[bool, dict]:
@@ -929,6 +929,24 @@ def check_rebuild(cache: dict, old: dict) -> None:
             raise RuntimeError(f"快取重建未完成：{k} 只到 {now or '空'}（重建前 {last}），本班不輸出")
 
 
+def check_price_dates(dates: list, taiex, prev_path: Path, today: dt.date, rebuild: bool) -> None:
+    """價量日期不得有洞、不得倒退。來源某天回空清單時不會報錯，只能靠加權指數的交易日清單抓出來。
+    平日只擋最近 7 天的洞（失敗不存快取，下一班會從洞前重抓）；更舊的洞視為來源永久缺料，只記警告免得一直停擺。"""
+    have = set(dates)
+    miss = sorted({r.get("date") for r in taiex or [] if r.get("date") and dates[0] <= r["date"] <= dates[-1]} - have)
+    miss = [d for d in miss if dt.date.fromisoformat(d).weekday() < 5]      # _missing_dates 本來就不抓週末
+    if miss and not rebuild and (today - dt.date.fromisoformat(miss[-1])).days > 7:
+        print(f"::warning::價量缺較早的交易日 {miss[:5]}（共 {len(miss)} 天），照常輸出")
+    elif miss:
+        raise RuntimeError(f"價量缺交易日 {miss[:5]}（共 {len(miss)} 天），本班不輸出")
+    try:
+        prev = json.loads(prev_path.read_text(encoding="utf-8")).get("date") or ""
+    except Exception:  # noqa: BLE001
+        prev = ""
+    if dates[-1] < prev:
+        raise RuntimeError(f"價量末日 {dates[-1]} 早於現有 diag.json 的 {prev}，本班不輸出")
+
+
 def coverage(stocks: dict, cls_map: dict) -> dict:
     """輸出檔數依市場別（classify 的 t）；讀不到 classify 時全落在 other。"""
     out = {"twse": 0, "tpex": 0, "other": 0}
@@ -940,12 +958,17 @@ def coverage(stocks: dict, cls_map: dict) -> dict:
 
 def health_problems(diag: dict) -> list:
     """diag.json 是否缺了一整塊市場。用固定下限而非「跟昨天比」——跟昨天比，壞掉第二天起就變成新常態。"""
-    cov = diag.get("coverage") or {}
+    cov = diag.get("coverage")
+    if not cov:
+        return ["沒有 coverage 欄（本班沒有產出新檔，或仍是 2026-12-25 前的舊版）"]
     out = []
     if (cov.get("twse") or 0) < MIN_TWSE:
         out.append(f"上市 {cov.get('twse')} 檔 < {MIN_TWSE}")
     if (cov.get("tpex") or 0) < MIN_TPEX:
         out.append(f"上櫃 {cov.get('tpex')} 檔 < {MIN_TPEX}")
+    pd_ = diag.get("panel_dates") or {}
+    if (pd_.get("inst") or "") < (pd_.get("price") or ""):
+        out.append(f"法人只到 {pd_.get('inst')}，價量到 {pd_.get('price')}")
     return out
 
 
@@ -954,7 +977,7 @@ def run_check(path: Path) -> int:
     d = json.loads(path.read_text(encoding="utf-8"))
     bad = health_problems(d)
     # 凌晨備援班是當日最後一班：到這時資料日仍落後盤後主檔＝被到齊檢查擋下後一直沒補上，要告警；
-    # 晚間班落後屬正常（Worker 每 5 分鐘會再觸發），不在此處報
+    # 晚間班落後時 Worker 當晚還會再觸發（次數有限），不在此處報
     if dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).hour < 12 and (d.get("pm_date") or "") > (d.get("date") or ""):
         bad.append(f"資料日 {d.get('date')} 落後盤後主檔 {d.get('pm_date')}")
     print(f"diag 完整性：資料日 {d.get('date')}，{d.get('coverage')} -> {'；'.join(bad) or 'OK'}")
@@ -984,6 +1007,9 @@ def main() -> None:
     print("== 跨 repo 素材（raw，無金鑰） ==")
     cls = get_raw(V2_RAW + "/classify.json")
     cls_map = (cls or {}).get("map") or {}
+    if not sample and not cls_map:
+        # 沒有市場別就無法檢查到齊，且名稱／產業會整批空白（資料日 08-17 即如此）；本班失敗、舊檔不動，等下一班
+        raise RuntimeError("classify.json 讀不到，本班不輸出")
     morning = get_raw(V2_RAW + "/morning.json")
     us = get_raw(V2_RAW + "/us.json")
 
@@ -1022,7 +1048,7 @@ def main() -> None:
             raise RuntimeError("價量資料抓取失敗且無快取，無法建立宇宙")
         # 其餘 panel 不得超前價量末日（價量被完整性檢查擋下時，法人先走一天會讓欄位錯位）
         upto = min(today, dt.date.fromisoformat(price_sec["dates"][-1]))
-        core = _core_codes(price_sec, cls_map)
+        core = {m: v for m, v in _core_codes(price_sec, cls_map).items() if m != "emerging"}   # 興櫃無法人／信用交易資料
         print("== 法人 panel（增量） ==")
         inst_sec = update_inst_cache(cache, upto, core)
         print("== 融資/借券餘額 panel（增量） ==")
@@ -1041,6 +1067,7 @@ def main() -> None:
         print("== 月營收 panel（增量） ==")
         rev_sec = update_rev_cache(cache, today)
         check_rebuild(cache, rebuilt_from)
+        check_price_dates(price_sec["dates"], taiex, OUT_PATH, today, bool(rebuilt_from))
         print("== 估值當日值（全市場單日） ==")
         _, per_map = fetch_per_daily(today)
         print("== 估值百分位/除權息（單檔輪替刷新） ==")
@@ -1076,6 +1103,8 @@ def main() -> None:
         "mode": "sample" if sample else "full",
         "n": len(stocks),
         "coverage": coverage(stocks, cls_map),
+        # 各 panel 末日：法人／融資／借券可能比價量晚一天（被到齊檢查擋下或來源較晚公布）
+        "panel_dates": None if sample else {k: (cache[k].get("dates") or [None])[-1] for k in ("price", "inst", "mg", "sb")},
         "pm_date": pm_date,
         # 子期2 待辦註記：TPEx 官方 OpenAPI（swagger 2026-07 查證）無上櫃「注意股」端點，
         # at 欄位僅涵蓋 TWSE；補上櫃注意股列待辦

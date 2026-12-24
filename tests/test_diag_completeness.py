@@ -7,9 +7,10 @@ import pytest
 
 import build_diag as bd
 
-TW = [f"{c}" for c in range(1101, 1101 + 700)]          # 上市 700 檔
+TW = [f"{c}" for c in range(1101, 1101 + 650)]          # 上市 650 檔
 OT = [f"{c}" for c in range(6101, 6101 + 450)]          # 上櫃 450 檔
-CLS = {**{c: {"n": c, "t": "twse"} for c in TW}, **{c: {"n": c, "t": "tpex"} for c in OT},
+EM = [f"{c}" for c in range(7001, 7001 + 80)]           # 興櫃 80 檔（無法人資料）
+CLS = {**{c: {"n": c, "t": "emerging"} for c in EM}, **{c: {"n": c, "t": "twse"} for c in TW}, **{c: {"n": c, "t": "tpex"} for c in OT},
        "Electronic": {"n": "電子", "t": "twse"}, "00878": {"n": "ETF", "t": "twse"}}
 TODAY = dt.date(2026, 12, 16)                            # 週三
 
@@ -26,15 +27,16 @@ def _wd(n, end=TODAY):
 class Api:
     """假 FinMind：gone(dataset, date) 回傳 True 時該日少了上櫃。"""
 
-    def __init__(self, gone=lambda ds, d: False, last=TODAY.isoformat(), fail=None):
+    def __init__(self, gone=lambda ds, d: False, last=TODAY.isoformat(), fail=None, em_gone=None, empty=None):
         self.gone, self.last, self.fail, self.calls = gone, last, fail, []
+        self.em_gone, self.empty = em_gone, empty
 
     def __call__(self, ds, data_id=None, start_date=None, end_date=None):
         self.calls.append((ds, data_id, start_date))
         if self.fail and self.fail(ds, start_date):
             raise RuntimeError("API 掛了")
         if data_id == "TAIEX":
-            return [{"date": d, "close": 100.0} for d in _wd(70)]
+            return [{"date": d, "close": 100.0} for d in _wd(70) if d <= self.last]
         if data_id:
             return []
         if ds == "TaiwanStockMonthRevenue":
@@ -43,10 +45,12 @@ class Api:
             return [{"stock_id": c, "revenue_year": y, "revenue_month": m, "revenue": 100} for c in TW + OT]
         if start_date > self.last or dt.date.fromisoformat(start_date).weekday() > 4:
             return []
+        if ds == "TaiwanStockPrice" and start_date == self.empty:
+            return []
         codes = TW + ([] if self.gone(ds, start_date) else OT)
         if ds == "TaiwanStockPrice":
             return [{"stock_id": c, "close": 10.0, "Trading_Volume": 1e6, "Trading_money": 1e8 - (int(c) if c.isdigit() else 0)}
-                    for c in codes + ["Electronic", "00878", "030001"]]
+                    for c in codes + ([] if start_date == self.em_gone else EM) + ["Electronic", "00878", "030001"]]
         if ds == "TaiwanStockInstitutionalInvestorsBuySell":
             return [{"stock_id": c, "name": "Foreign_Investor", "buy": 2000, "sell": 1000} for c in codes]
         if ds == "TaiwanStockPER":
@@ -62,6 +66,7 @@ def run(monkeypatch, tmp_path):
     monkeypatch.setattr(bd, "fetch_disposal", lambda t: ({}, set()))
     monkeypatch.setattr(bd, "token", lambda: "x")
     out = tmp_path / "diag.json"
+    monkeypatch.setattr(bd, "OUT_PATH", out)
     monkeypatch.setattr("sys.argv", ["build_diag.py", "--out", str(out)])
 
     def go(api, today=TODAY):
@@ -76,7 +81,7 @@ def run(monkeypatch, tmp_path):
 def test_full_run_has_both_markets(run):
     d = run(Api())
     assert d["date"] == "2026-12-16"
-    assert d["coverage"] == {"twse": 700, "tpex": 450, "other": 0}
+    assert d["coverage"] == {"twse": 650, "tpex": 450, "other": 80}
     assert "Electronic" not in d["stocks"] and "00878" not in d["stocks"]   # 宇宙口徑不變
     assert bd.health_problems(d) == []
 
@@ -96,9 +101,40 @@ def test_inst_gate_only_blocks_that_panel(run):
     d = run(Api(gone=lambda ds, x: ds == "TaiwanStockInstitutionalInvestorsBuySell" and x == "2026-12-16"))
     c = json.loads(run.cache.read_text(encoding="utf-8"))
     assert d["date"] == "2026-12-16" and c["inst"]["dates"][-1] == "2026-12-15"
+    assert d["panel_dates"]["inst"] == "2026-12-15" and bd.health_problems(d)      # 籌碼落後要告警
     run(Api())
     c = json.loads(run.cache.read_text(encoding="utf-8"))
     assert c["inst"]["dates"][-1] == "2026-12-16" and c["inst"]["stocks"]["6101"][0][-1] == 1
+
+
+def test_missing_emerging_market_is_also_blocked(run):
+    run(Api(last="2026-12-15"), dt.date(2026, 12, 15))
+    assert run(Api(em_gone="2026-12-16"))["date"] == "2026-12-15"
+    assert run(Api())["date"] == "2026-12-16"
+
+
+def test_hole_in_price_dates_writes_nothing(run):
+    with pytest.raises(RuntimeError, match="缺交易日"):
+        run(Api(empty="2026-12-10"))
+    assert not run.out.exists() and not run.cache.exists()
+    taiex = [{"date": d} for d in _wd(30)]
+    dates = [d for d in _wd(30) if d != "2026-12-01"]
+    bd.check_price_dates(dates, taiex, run.out, TODAY, False)                # 平日：太舊的洞只警告
+    with pytest.raises(RuntimeError):
+        bd.check_price_dates(dates, taiex, run.out, TODAY, True)             # 重建：一個洞都不行
+
+
+def test_date_never_goes_backwards(run):
+    run(Api())
+    run.cache.unlink()
+    with pytest.raises(RuntimeError, match="早於現有"):
+        run(Api(last="2026-12-10"))
+
+
+def test_no_classify_no_output(run, monkeypatch):
+    monkeypatch.setattr(bd, "get_raw", lambda u: None)
+    with pytest.raises(RuntimeError, match="classify"):
+        run(Api())
 
 
 def test_other_panels_never_run_ahead_of_price(run):
