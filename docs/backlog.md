@@ -6,7 +6,6 @@
 ## 持股診斷完整性的後續（2026-12-25 登錄；`docs/diag-completeness.md`）
 - 注意股欄 `at` 從未非零：看下一班 log 的「notice 原始 N 列，欄名 …」判斷是清單真的空、還是欄名不符，再修。
 - 待使用者裁定：`00xxx` ETF 自資料日 08-17 起不在持股診斷宇宙，要不要加回（會擠掉約 180 檔成交值較小的個股，或把上限調高）。
-- `tests/test_pick2_build.py::test_parity_real_data` 在有姊妹站 checkout 的環境會失敗，main 上即如此，未查因；CI 沒有姊妹站檔案所以不受影響。
 
 ## AI 彙總自動場停用的後續（2026-12-11 登錄；2026-12-13 移除摘要／彙總分析 tab 後更新）
 - Actions secret `ANTHROPIC_API_KEY` 已無用途，需使用者在 repo Settings 刪除（Claude 無權限）。
