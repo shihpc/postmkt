@@ -68,7 +68,7 @@ PANEL_KEYS = ("price", "inst", "mg", "sb", "rev")   # 重建範圍；hold／val 
 GATE_TOP = {"twse": 200, "tpex": 200, "emerging": 50}   # 各市場取前一交易日成交值前 N 檔當「應該有資料」的核心名單
 GATE_MIN = 0.9         # 核心名單到齊率門檻（taiwan-flows 195 個交易日實測上市／上櫃最低皆 0.99）
 GATE_GRACE_DAYS = 3    # 只擋最近 N 個日曆日；更舊的缺口視為來源永久缺料，記警告後放行，免得快取永遠停住
-MIN_TWSE, MIN_TPEX = 600, 300   # diag.json 上市／上櫃檔數下限（實測 11～12 月約 690／370）
+MIN_TWSE, MIN_TPEX, MIN_OTHER = 600, 300, 50   # diag.json 上市／上櫃／其他（主要是興櫃）檔數下限（實測 11～12 月約 690／370／77～172）
 SAMPLE_CODES = ["2330", "2317", "2603", "3231"]
 
 # 回補窗（日曆日）——full 與 --sample 兩條路徑共用同一組常數，避免兩邊各寫一份
@@ -966,6 +966,8 @@ def health_problems(diag: dict) -> list:
         out.append(f"上市 {cov.get('twse')} 檔 < {MIN_TWSE}")
     if (cov.get("tpex") or 0) < MIN_TPEX:
         out.append(f"上櫃 {cov.get('tpex')} 檔 < {MIN_TPEX}")
+    if (cov.get("other") or 0) < MIN_OTHER:
+        out.append(f"興櫃與其他 {cov.get('other')} 檔 < {MIN_OTHER}")
     pd_ = diag.get("panel_dates") or {}
     if (pd_.get("inst") or "") < (pd_.get("price") or ""):
         out.append(f"法人只到 {pd_.get('inst')}，價量到 {pd_.get('price')}")

@@ -198,3 +198,9 @@ def test_check_flags_missing_market(tmp_path):
     assert bd.run_check(p) == 1
     p.write_text(json.dumps({"date": "2026-12-24", "coverage": {"twse": 650, "tpex": 430, "other": 120}}), encoding="utf-8")
     assert bd.run_check(p) == 0
+
+
+def test_health_flags_missing_emerging():
+    ok = {"coverage": {"twse": 650, "tpex": 370, "other": 77}, "panel_dates": {"price": "2026-12-24", "inst": "2026-12-24"}}
+    assert bd.health_problems(ok) == []
+    assert "興櫃" in bd.health_problems({**ok, "coverage": {"twse": 650, "tpex": 370, "other": 0}})[0]
