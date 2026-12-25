@@ -98,6 +98,12 @@ jobs:
           # data/screen 在 screen abort、data/pick2 在 pick2 失敗、data/overview 在 overview 失敗（皆不寫檔）時可能不存在，add_all 逐路徑容錯不致 pathspec 報錯
           add_all: "true"
 
+      # 上市／上櫃檔數下限檢查（docs/diag-completeness.md）：缺一整塊市場就轉紅並由 notify-failure 開 issue。
+      # 2026-12-16～24 上櫃股全部消失而 job 一路綠燈，即缺這一步
+      - name: Check diag completeness
+        if: always()
+        run: python src/build_diag.py --check
+
       # 必須排在 commit 之後、notify 之前：diag／screen 已落地，這步只負責把 job 轉紅，下一步 failure() 成立即告警
       - name: Fail if pick2 failed
         if: steps.pick2.outcome == 'failure'
