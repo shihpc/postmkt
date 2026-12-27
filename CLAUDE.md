@@ -138,11 +138,12 @@
   - 測試 `tests/test_overview_frontend.mjs`、`tests/test_overview_build.py`。
 - **籌碼雷達 `chipradar`／社群聲量 `social`**（由 taiwan-flows `radar`、taiwan-stock-news `social` 搬來，
   原站已移除；驗收條件 `docs/move-radar-social.md`）：grep `// ================= 籌碼雷達 tab`、`// ==== 社群聲量`。
-  - **搬家不改口徑**：規格正本仍是 `taiwan-flows/docs/radar-tab.md` 與 `taiwan-stock-news/docs/social-display.md`
-    （含 §1b）；純函式（`radarQuad`／`radarPoints`／`radarHolders`／`radarSvg` 與 `social-pure:begin`～`end`）
-    與原站逐字相同。
+  - 規格正本仍是 `taiwan-flows/docs/radar-tab.md`（純函式 `radarQuad`／`radarPoints`／`radarHolders`／`radarSvg` 與原站逐字相同）
+    與 `taiwan-stock-news/docs/social-display.md`。
+  - **社群聲量只列篇數與推噓**（2026-12-27 使用者裁決，同檔 §1c）：多空標籤、偏多比、排行、買賣建議、參考價位都已撤下，
+    沒有新裁決不得加回（`test_withdrawn_signals_stay_out` 守門）。
   - 資料：`CR_SECT_URL`＝`../taiwan-flows/data/sector_ranges_lite.json`、`SOCIAL_BASE`＝
-    `../taiwan-stock-news/data/social/`；大戶／價位沿用 `ensureDiag()`／`state.diag`（與持股診斷共用）。
+    `../taiwan-stock-news/data/social/`；籌碼雷達的大戶沿用 `ensureDiag()`／`state.diag`（與持股診斷共用）。
   - hash：`rcls`（`exchange`｜`chain`）／`rinv`（`total`｜`foreign`｜`trust`｜`dealer`）只在 chipradar，產業下拉
     不進 hash；`sd`（YYYY-MM-DD，須在非 fixture 日期清單內）只在 social。
   - CSS `.cr-*`／`.soc-*`。手機 ≤480px 藏次要欄、關鍵欄全留（大戶表外資／投信改名稱下方小字 `.cr-nw`；
@@ -267,13 +268,13 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 
 | 功能 | 裁定 | 文件 |
 |---|---|---|
-| 籌碼雷達／社群聲量的紅綠、排行、雙確認建議、參考價位 | 2026-09-28 | `taiwan-stock-news/docs/social-display.md` §1b、`taiwan-flows/docs/radar-tab.md` |
+| 籌碼雷達 | 2026-09-28 | `taiwan-flows/docs/radar-tab.md` |
 | 選股二多空總分（預設排序） | 2026-10-18 | `docs/pick2-score.md` |
 | 選股二追蹤名單（含 Worker LINE 推播） | 2026-10-19 | `docs/pick2-score.md` §7 |
 | 月營收 Beat／Miss 分類 | 2026-11-12；2026-11-13 回測實跑後裁定標示不動、門檻維持 15／25；2026-12-10 月初初版（提早時點無回測）標示不變 | `docs/revenue-beatmiss.md`（§8）、`docs/revenue-backtest.md` |
 | 市場總覽類股／個股交集排序（兩側）與我的持股對照 | 2026-11-12、11-13 | `docs/market-overview.md` |
 
-市場情緒為純描述（另有固定免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。
+市場情緒與社群聲量為純描述（各有免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。
 
 ## 跨 repo 依賴
 
