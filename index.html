@@ -323,23 +323,21 @@
   .cr-disc{margin-top:14px;color:var(--muted);font-size:.72rem;border-top:1px solid var(--line);padding-top:8px}
   .cr a{color:var(--accent);text-decoration:none}
   @media (max-width:560px){ .cr-two{grid-template-columns:1fr} }
-  /* 手機窄寬（≤480px）：本站手機驗收條件②要求表格各欄全部可見。大戶兩表（7 欄約 504–535px）與社群表（9 欄約 481px）
+  /* 手機窄寬（≤480px）：本站手機驗收條件②要求表格各欄全部可見。大戶兩表（7 欄約 504–535px）
      在 375／390 放不下，改藏次要欄、關鍵欄全留：大戶表藏「產業／外資5日張／投信5日張」，外資／投信改以兩行小字放在名稱下方
-     （.cr-nw，寬螢幕不顯示）；社群表藏「推／噓／作者態度分布」（三者在點代號展開的「依據（事實）」段仍逐一列出），
-     股名欄併進代號欄第二行（.soc-nm2），省一欄內距、不用省略號裁切。 */
+     （.cr-nw，寬螢幕不顯示）。社群表（5 欄）只把股名欄併進代號欄第二行（.soc-nm2），數字三欄全留。 */
   .cr-nw,.soc-nm2{display:none}
   @media (max-width:480px){
     .cr-hold .mtable th:nth-child(3),.cr-hold .mtable td:nth-child(3),
     .cr-hold .mtable th:nth-child(6),.cr-hold .mtable td:nth-child(6),
     .cr-hold .mtable th:nth-child(7),.cr-hold .mtable td:nth-child(7){display:none}
     .cr-nw{display:block;font-size:.68rem;color:var(--muted);line-height:1.3}
-    .soc-tbl th:nth-child(2),.soc-tbl td:nth-child(2),.soc-tbl th:nth-child(4),.soc-tbl td:nth-child(4),
-    .soc-tbl th:nth-child(5),.soc-tbl td:nth-child(5),.soc-tbl th:nth-child(6),.soc-tbl td:nth-child(6){display:none}
+    .soc-tbl th:nth-child(2),.soc-tbl td:nth-child(2){display:none}
     .soc-nm2{display:block;font-size:.72rem;color:var(--muted);line-height:1.3}
   }
-  /* 社群聲量 tab（2026-09-28 由 taiwan-stock-news 搬來，規格正本 taiwan-stock-news/docs/social-display.md §1b）：
-     使用者裁決紅綠——偏多紅、偏空綠（台股慣例），只限本 tab。原站的 .row/.lbl/.chip/.meta/.tblwrap
-     本站沒有，搬來時一律改成 soc- 前綴（避免與本站既有 class 撞名）。 */
+  /* 社群聲量 tab（2026-09-28 由 taiwan-stock-news 搬來，規格正本 taiwan-stock-news/docs/social-display.md）：
+     2026-12-27 使用者裁決撤下多空標籤、排行、買賣建議與參考價位，只留篇數與推噓（純描述、不用紅綠）。
+     原站的 .row/.lbl/.chip/.meta/.tblwrap 本站沒有，搬來時一律改成 soc- 前綴（避免與本站既有 class 撞名）。 */
   .soc-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
   .soc-lbl{color:var(--muted);font-size:.72rem;margin-right:2px}
   .soc-chip{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 12px;
@@ -353,14 +351,6 @@
   .soc-status b{color:var(--txt);font-weight:600}
   .soc-tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
   .soc-meta{display:flex;align-items:center;gap:7px;font-size:.72rem;color:var(--muted);flex-wrap:wrap}
-  .soc-bar{display:inline-flex;width:96px;height:10px;border:1px solid #5c6066;border-radius:3px;overflow:hidden;vertical-align:middle}
-  .soc-bar i{display:block;height:100%}
-  .soc-pos{background:#ef5b5b}
-  .soc-neu{background:#9aa3ae}
-  .soc-neg{background:#2fbf71}
-  .soc-unk{background:repeating-linear-gradient(45deg,#2e3136 0 3px,#44484e 3px 6px)}
-  .soc-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.72rem;margin:6px 2px}
-  .soc-legend .soc-sw{display:inline-block;width:12px;height:10px;border:1px solid #5c6066;border-radius:2px;vertical-align:middle;margin-right:4px}
   .soc-code{color:var(--accent);cursor:pointer;text-decoration:underline dotted}
   .soc-th{cursor:pointer}
   .soc-th.on{color:var(--txt)}
@@ -368,14 +358,6 @@
   .soc-art:last-child{border-bottom:none}
   .soc-art a{color:var(--txt);text-decoration:none}
   .soc-art a:hover{color:var(--accent);text-decoration:underline}
-  .soc-att{border:1px solid #5c6066;border-radius:5px;padding:0 6px;font-size:.68rem;color:var(--txt);white-space:nowrap}
-  .soc-tag{border:1px solid var(--line);border-radius:5px;padding:0 6px;font-size:.72rem;white-space:nowrap;color:var(--muted)}
-  .soc-tag.bull,.soc-tag.buy{color:#ef5b5b;border-color:#ef5b5b}
-  .soc-tag.bear,.soc-tag.sell{color:#2fbf71;border-color:#2fbf71}
-  .soc-adv{margin:6px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;line-height:1.75;font-size:.8rem;white-space:normal}
-  .soc-adv .hd{font-weight:700;font-size:.86rem}
-  .soc-adv .hd.buy{color:#ef5b5b} .soc-adv .hd.sell{color:#2fbf71} .soc-adv .hd.hold{color:var(--muted)}
-  .soc-adv .k{color:var(--muted)}
   /* 市場情緒 tab（2026-09-29，規格 taiwan-flows/docs/sentiment-tab.md §3）：純描述，線條與字色一律中性（不用紅綠），
      全部 .sent-* 前綴避免撞名。卡片在寬螢幕兩欄、≤640px 單欄。 */
   .sent-badges{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
@@ -660,7 +642,7 @@ const SUBS = {
   pick2:"選股二：AI 供應鏈候選池（taiwan-backtest aisc 名單，台股每月換池、美股凍結）逐檔列出價格趨勢／量能籌碼／基本面／aisc 描述欄位；名單可自行勾選刪除與新增（只存本機瀏覽器）。預設依「多空總分」排序（AI 研判，未經回測，非保證）並列股市易經總分供參考；另有「追蹤名單」（台股多空總分 ≥80 且有值項 ≥9 自動選入、可手動加入／停止追蹤，AI 研判，未經回測，非保證）。各欄為描述性資料，非買賣訊號；R1 名單待回測、不據此下單。",
   mychg:"持股異動：拿本機持股清單比對全市場逐檔資料（外資／投信買賣超張數、漲跌%），只列達門檻者，一眼看完再決定要不要進「持股診斷」細看。講的是 market_daily 資料日那一天的狀態、不是「今天」（資料日寫在段落標題與免責卡）。門檻為顯示用可調常數、無回測依據，不是買賣訊號，只是相對變化提醒。持股清單只存本機瀏覽器，比對全在瀏覽器端完成，持股代號不進任何網路請求（本 tab 不新增網路請求）。",
   chipradar:"籌碼雷達：上半為類股資金四象限（固定比較近 5 日與近 20 日三大法人／外資／投信／自營日均淨額，資料源 taiwan-flows 類股資金流）；下半為千張大戶持股週變化（本站持股診斷素材庫，約 1,200 檔、非全市場）。類股象限與大戶變化為現況描述，非買賣訊號；無回測依據。",
-  social:"社群聲量：PTT Stock 板每日提及各股的篇數、推噓數與作者態度（AI 判讀），並依情緒＋千張大戶雙確認給規則式建議。AI 研判，未經回測，非保證。",
+  social:"社群聲量：PTT Stock 板每日提及各股的篇數與推噓數。純描述，非買賣訊號。",
   sentiment:"市場情緒：臺指 VIX、臺指選擇權 Put/Call 比（未平倉／成交量）、小台散戶多空比三項交易行為類指標（資料源 taiwan-flows，FinMind 每交易日盤後）。各卡列最新值與資料日、與前一筆差、近 60 筆有值資料（缺值日跳過，跨度可能多於 60 個交易日）的百分位與均值、全部歷史折線。純現況描述，非買賣訊號；無回測依據。",
   revenue:"月營收：科技／半導體股票池（約 150 檔、非全市場）上月營收與預期的比較——預期分 A 公司財測、B 出處明確的外資預估、C 模型推估三層，依驚喜%分為高預期仍Beat／低預期仍Miss／Beat／Miss／符合，並列次產業年增率變化。每月 1–11 日每日更新（11 日前為初版，只含已公布公司），12 日起定稿不再更新。AI 研判，未經回測，非保證。",
   tech:"技術分析：現貨（加權／櫃買指數、上市櫃個股與 ETF）與期貨（台指期／小台）的支撐與壓力價位。以轉折高低點、黃金分割、均線（含十年線）、跳空缺口、分價成交金額、爆量 K 棒、錨定成交均價、整數關卡、樞軸點、選擇權最大未平倉分別算出價位後合併成區間，並列外資期貨淨未平倉。資料為即時查詢 FinMind（token 自備、只在本分頁記憶體），按「查詢」才發請求。",
@@ -2938,28 +2920,20 @@ document.addEventListener("change", e => {
 });
 
 // ==== 社群聲量（2026-09-28 由 taiwan-stock-news `social` tab 搬來；規格正本 taiwan-stock-news/docs/social-display.md，
-// §1b 為使用者裁決的紅綠／排行／建議）====
-// 搬家、不改口徑：social-pure 區段（純函式）與原站逐字相同（tests/test_social_display.py 守門）。
+// §1c 為 2026-12-27 使用者裁決：撤下多空標籤、排行、買賣建議、參考價位，只留篇數與推噓）====
+// social-pure 區段（純函式）由 tests/test_social_display.py 守門。
 // 資料：taiwan-stock-news 的 data/social/index.json（日期清單）＋ data/social/<YYYY-MM-DD>.json（單日產物，schema 見
 // taiwan-stock-news docs/social-phase1.md §2），同 origin shihpc.github.io、CSP connect-src 'self' 已涵蓋。
 // **只在切到本 tab 時才抓**（首屏不載），走本站 loadJSON（cache:"no-cache"，同原站 fetchFresh）。
-// 使用者 2026-09-28 裁決：態度用紅綠、偏多比可排序、偏多／偏空排行、每檔標籤，並依「情緒＋千張大戶週變化」
-// 雙確認產生規則式買賣建議與參考價位——門檻與規則皆**未經回測**，畫面一律標「AI 研判，未經回測，非保證」（鐵律 8）。
-// 籌碼資料＝本站 data/diag/diag.json（沿用 ensureDiag()／state.diag，與「持股診斷」「籌碼雷達」共用同一份、不重抓）。
 // 其餘硬約束：②排除 fixture:true 的日子（index.json 與單日檔兩層都檢查）；
 // ③外來字串（標題／股名／作者／錯誤路徑）一律 esc()，文章連結只接受 https://www.ptt.cc/ 開頭；
 // ④hash 只新增 tab 值 social 與 key sd（日期），sd 須在「日期選單列出的非 fixture 日子」內。
 // 搬來時的改名：原站 .row/.lbl/.chip/.meta/.tblwrap → .soc-row/.soc-lbl/.soc-chip/.soc-meta/.soc-tblwrap；
-// fetchFresh → loadJSON；#socialView → #main；原站自己抓 diag 的 loadSocialDiag → socialSyncDiag（讀本站 state.diag）。
+// fetchFresh → loadJSON；#socialView → #main。
 // ---- social-pure:begin（純函式，tests/test_social_display.py 以 node 抽出來測，勿依賴 DOM）----
 const SOCIAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SOCIAL_DAYS_MAX = 7;
 const SOCIAL_URL_PREFIX = "https://www.ptt.cc/";
-const SOCIAL_SENT_KEYS = ["pos", "neu", "neg", "unk"];
-const SOCIAL_SENT_LABEL = { pos: "偏多", neu: "中性", neg: "偏空", unk: "無法判斷" };
-const SOCIAL_SKIP_LABEL = { "no-key": "未設金鑰", "no-llm": "未分類", robots: "站方限制未抓",
-  "no-articles": "無文章", pending: "分類中", error: "分類失敗" };
-const SOCIAL_VIA_LABEL = { batch: "batch", sync: "sync", mixed: "mixed" };
 const SOCIAL_ROBOTS_LABEL = { allow: "allow（允許）", disallow: "disallow（規則禁止，未抓）",
   absent: "absent（robots.txt 4xx，照抓）", unreachable: "unreachable（讀不到，未抓）" };
 const SOCIAL_SRC_LABEL = { "ptt-stock": "PTT Stock" };
@@ -2988,112 +2962,24 @@ function socialSafeUrl(u){
   if (/[\s"'<>\\`]/.test(u)) return null;
   return u;
 }
-// 單篇對某代號的態度：sent 為 null／缺該代號／值不在三類 → unk（無法判斷）
-function socialArticleSent(a, code){
-  const v = a && a.sent && typeof a.sent === "object" ? a.sent[code] : null;
-  return v === "pos" || v === "neg" || v === "neu" ? v : "unk";
-}
-// 個股態度分布：LLM 整批跳過（via 為 null 且有 skipped）時全計 unk；其餘取產物計數，缺的以 n 補進 unk
-function socialDist(s, llm){
-  const n = Math.max(0, Number(s && s.n) || 0);
-  const skipped = llm && llm.via == null && llm.skipped != null;
-  const o = { pos: 0, neu: 0, neg: 0, unk: 0 };
-  if (!skipped){
-    for (const k of ["pos", "neu", "neg"]){ const v = Number(s && s[k]); o[k] = Number.isFinite(v) && v > 0 ? v : 0; }
-  }
-  o.unk = Math.max(0, n - o.pos - o.neu - o.neg);
-  return o;
-}
-// 偏多比＝pos/(pos+neg+neu)；分母 0 → null（畫面顯「—」）。
-function socialPosRatio(d){
-  const den = (d.pos || 0) + (d.neg || 0) + (d.neu || 0);
-  return den > 0 ? d.pos / den : null;
-}
-// ---- 使用者 2026-09-28 裁決上線：門檻未經回測 ----
-const SOCIAL_RANK_MIN_N = 3;     // 有判斷篇數（偏多＋中性＋偏空）至少幾篇才貼標籤、才進排行
-const SOCIAL_BULL_TH = 0.65;     // 偏多比 ≥ 此值 → 偏多
-const SOCIAL_BEAR_TH = 0.35;     // 偏多比 ≤ 此值 → 偏空
-const SOCIAL_TAG_LABEL = { bull: "偏多", bear: "偏空", mixed: "分歧", few: "樣本不足" };
-const SOCIAL_ADV_LABEL = { buy: "買進", sell: "賣出", hold: "觀望" };
-function socialJudged(d){ return (d.pos || 0) + (d.neu || 0) + (d.neg || 0); }
-function socialTag(d){
-  const j = socialJudged(d);
-  if (j < SOCIAL_RANK_MIN_N) return "few";
-  const r = d.pos / j;
-  return r >= SOCIAL_BULL_TH ? "bull" : (r <= SOCIAL_BEAR_TH ? "bear" : "mixed");
-}
-// 個股列排序：n／push／boo／ratio（降序；ratio 的 null 排最後），次鍵篇數降序、代號升序
-const SOCIAL_SORT_KEYS = ["n", "push", "boo", "ratio"];
-function socialSortRows(stocks, key, llm){
+// 個股列排序：n／push／boo（降序），次鍵篇數降序、代號升序
+const SOCIAL_SORT_KEYS = ["n", "push", "boo"];
+function socialSortRows(stocks, key){
   const k = SOCIAL_SORT_KEYS.includes(key) ? key : "n";
-  const rows = Object.entries(stocks && typeof stocks === "object" ? stocks : {})
+  const num = (s, f) => Number(s[f]) || 0;
+  return Object.entries(stocks && typeof stocks === "object" ? stocks : {})
     .filter(([c, s]) => s && typeof s === "object")
-    .map(([code, s]) => { const d = socialDist(s, llm); return { code, s, d, ratio: socialPosRatio(d) }; });
-  const val = r => k === "ratio" ? r.ratio : (Number(r.s[k]) || 0);
-  return rows.sort((a, b) => {
-    const va = val(a), vb = val(b);
-    if (va == null && vb != null) return 1;
-    if (vb == null && va != null) return -1;
-    return ((vb || 0) - (va || 0)) || ((Number(b.s.n) || 0) - (Number(a.s.n) || 0))
-      || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
-  });
-}
-// 偏多／偏空排行：只納入有判斷篇數 ≥ SOCIAL_RANK_MIN_N 者；bull 依偏多比降序、bear 依偏多比升序，次鍵篇數降序、代號
-function socialRankRows(rows, mode){
-  if (mode !== "bull" && mode !== "bear") return rows;
-  return rows.filter(r => socialJudged(r.d) >= SOCIAL_RANK_MIN_N && r.ratio != null)
-    .slice().sort((a, b) => (mode === "bull" ? b.ratio - a.ratio : a.ratio - b.ratio)
-      || ((Number(b.s.n) || 0) - (Number(a.s.n) || 0))
+    .map(([code, s]) => ({ code, s }))
+    .sort((a, b) => (num(b.s, k) - num(a.s, k)) || (num(b.s, "n") - num(a.s, "n"))
       || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
-}
-// 千張大戶週變化（postmkt diag.json 的 stocks[code].hdw，百分點）；缺值或非數字 → null
-function socialHdw(h){
-  if (!h || h.hdw == null || h.hdw === "") return null;
-  const v = Number(h.hdw);
-  return Number.isFinite(v) ? v : null;
-}
-// 雙確認建議：偏多＋大戶增持 → buy；偏空＋大戶減持 → sell；其餘（含籌碼未涵蓋、持平）→ hold
-function socialAdvice(tag, h){
-  const w = socialHdw(h);
-  if (tag === "bull" && w != null && w > 0) return "buy";
-  if (tag === "bear" && w != null && w < 0) return "sell";
-  return "hold";
-}
-// 由「現價距 MA% 」反推均線價位：MA＝c÷(1＋dist/100)（postmkt src/build_diag.py 的 ma5/ma20/ma60 定義）
-function socialMaPrice(c, dist){
-  if (c == null || dist == null || dist === "") return null;
-  const cv = Number(c), dv = Number(dist);
-  if (!(cv > 0) || !Number.isFinite(dv) || dv <= -100) return null;
-  return cv / (1 + dv / 100);
-}
-// 參考價位：buy → 進場參考＝min(現價, MA20)、停損參考＝MA60（僅在低於現價時）；sell → 減碼參考＝max(現價, MA20)；hold → null
-function socialLevels(adv, h){
-  if (!h || adv === "hold") return null;
-  const c = Number(h.c);
-  if (!(c > 0)) return null;
-  const m20 = socialMaPrice(c, h.ma20), m60 = socialMaPrice(c, h.ma60);
-  if (adv === "buy") return { c, entry: m20 != null ? Math.min(c, m20) : c, stop: m60 != null && m60 < c ? m60 : null };
-  if (adv === "sell") return { c, exit: m20 != null ? Math.max(c, m20) : c };
-  return null;
 }
 // ---- social-pure:end ----
 
 const SOCIAL = { idx: null, idxErr: null, days: null, date: null, hashSd: null,
-  cache: {}, err: {}, open: null, sort: "n", rank: "all", loading: false,
-  diag: null, diagErr: null };
+  cache: {}, err: {}, open: null, sort: "n", loading: false };
 const SOCIAL_BASE = "../taiwan-stock-news/data/social/";   // 同源（shihpc.github.io），CSP connect-src 'self' 已涵蓋
 
-// 千張大戶／價位來源＝本站 state.diag：只在本 tab 首次需要時由 ensureDiag() 載一次（載完 render() 會回到這裡）；
-// 讀不到或形狀不對只讓建議退回觀望、不影響聲量表（原站 loadSocialDiag 的同一套語意與文案）
-function socialSyncDiag(){
-  if (!state.diag && !state.diagErr){ ensureDiag(); SOCIAL.diag = null; SOCIAL.diagErr = null; return; }
-  const j = state.diag;
-  if (j && typeof j === "object" && j.stocks && typeof j.stocks === "object"){ SOCIAL.diag = j; SOCIAL.diagErr = null; }
-  else { SOCIAL.diag = null; SOCIAL.diagErr = "讀不到籌碼資料（postmkt 診斷素材庫），建議一律退回觀望"; }
-}
-
 async function loadSocial(){
-  socialSyncDiag();
   if (SOCIAL.days === null && !SOCIAL.loading && !SOCIAL.idxErr){
     SOCIAL.loading = true; renderSocial();
     try{
@@ -3126,14 +3012,10 @@ async function loadSocial(){
 }
 
 function socialStatusHtml(j){
-  const llm = j.llm || {};
   const num = v => Number.isFinite(Number(v)) ? String(Number(v)) : "—";
   const robots = SOCIAL_ROBOTS_LABEL[j.robots] || esc(String(j.robots == null ? "—" : j.robots));
-  const cls = llm.via != null
-    ? `<b>${esc(SOCIAL_VIA_LABEL[llm.via] || String(llm.via))}</b>（已分類 ${num(llm.classified_n)} 篇${Number(llm.failed_n) > 0 ? `、失敗 ${num(llm.failed_n)}` : ""}）`
-    : `<b>${esc(SOCIAL_SKIP_LABEL[llm.skipped] || (llm.skipped == null ? "—" : String(llm.skipped)))}</b>`;
   return `<div class="soc-status">資料日 <b>${esc(j.date)}</b>｜抓取 <b>${num(j.pages_fetched)}</b> 頁、<b>${num(j.articles_n)}</b> 篇（失敗 ${num(j.failed_n)}）`
-    + `｜robots <b>${robots}</b>｜情緒分類 ${cls}｜產出 ${esc(fmtGenTaipei(j.generated_at))}</div>`;
+    + `｜robots <b>${robots}</b>｜產出 ${esc(fmtGenTaipei(j.generated_at))}</div>`;
 }
 
 function socialEmptyHtml(j){
@@ -3155,32 +3037,6 @@ function socialEmptyHtml(j){
     + (lines ? `<div class="soc-status">抓取紀錄（原樣列出，不代表判讀）：${lines}</div>` : "") + `</div>`;
 }
 
-const fmtPx = v => v == null ? "—" : (v >= 100 ? v.toFixed(1) : v.toFixed(2));
-function socialAdviceHtml(j, code, s, d, tag, adv, h){
-  const hd = h && Array.isArray(h.hd) && h.hd.length && h.hd[0] != null && Number.isFinite(Number(h.hd[0])) ? Number(h.hd[0]) : null;
-  const w = socialHdw(h);
-  const head = adv === "buy" ? "建議：偏多操作（買進）" : adv === "sell" ? "建議：偏空操作（賣出或避開）" : "建議：觀望";
-  const facts = `${socialJudged(d)} 篇有判斷，其中偏多 ${d.pos}、偏空 ${d.neg}、中性 ${d.neu}（無法判斷 ${d.unk}）；推 ${Number(s.push) || 0}、噓 ${Number(s.boo) || 0}；社群資料日 ${esc(String(j.date))}。`
-    + (h ? `千張大戶持股 ${hd == null ? "—" : hd.toFixed(2) + "%"}，週變化 ${w == null ? "—" : (w > 0 ? "+" : "") + w.toFixed(2) + " pp"}（集保 ${esc(String(h.hdd || "—"))}）。`
-         : (SOCIAL.diag ? "籌碼資料未涵蓋此檔（postmkt 診斷素材庫外）。" : "籌碼資料未載入。"));
-  const chip = w == null ? "未知" : w > 0 ? "增持" : w < 0 ? "減持" : "持平";
-  const both = adv !== "hold" ? "兩者同向，雙確認成立。" : "兩者未同向或資料不足，雙確認未成立。";
-  const infer = `社群作者態度${SOCIAL_TAG_LABEL[tag]}，大戶${chip}；${both}門檻未經回測，屬 AI 研判，非保證。`;
-  const lv = socialLevels(adv, h);
-  let lvHtml = "";
-  if (lv){
-    const dd = SOCIAL.diag && SOCIAL.diag.date ? `（素材庫資料日 ${esc(String(SOCIAL.diag.date))}）` : "";
-    lvHtml = adv === "buy"
-      ? `<div><span class="k">參考價位：</span>收盤 ${fmtPx(lv.c)}${dd}；進場參考約 ${fmtPx(lv.entry)}（現價與 MA20 取低者）`
-        + (lv.stop != null ? `；停損參考約 ${fmtPx(lv.stop)}（MA60）` : "；MA60 不在現價下方，不列停損參考")
-        + `。均線價位由素材庫「現價距 MA%」反推，為近似值，未經回測。</div>`
-      : `<div><span class="k">參考價位：</span>收盤 ${fmtPx(lv.c)}${dd}；減碼參考約 ${fmtPx(lv.exit)}（現價與 MA20 取高者）。均線價位由素材庫「現價距 MA%」反推，為近似值，未經回測。</div>`;
-  }
-  return `<div class="soc-adv"><div class="hd ${adv}">${head}</div>`
-    + `<div><span class="k">依據（事實）：</span>${facts}</div>`
-    + `<div><span class="k">研判（推論）：</span>${infer}</div>${lvHtml}</div>`;
-}
-
 function socialArticlesHtml(j, code){
   const arts = (Array.isArray(j.articles) ? j.articles : [])
     .filter(a => a && Array.isArray(a.codes) && a.codes.includes(code));
@@ -3189,11 +3045,9 @@ function socialArticlesHtml(j, code){
     const u = socialSafeUrl(a.url);
     const t = esc(String(a.title || "（無標題）"));
     const title = u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : t;
-    const att = SOCIAL_SENT_LABEL[socialArticleSent(a, code)];
     return `<div class="soc-art">${title}<div class="soc-meta">`
       + `<span>${esc(String(a.ts || ""))}</span><span>${esc(String(a.author || ""))}</span>`
-      + `<span>推 ${Number(a.push) || 0}／噓 ${Number(a.boo) || 0}</span>`
-      + `<span class="soc-att" title="AI 判讀：作者對此檔的態度">${att}</span></div></div>`;
+      + `<span>推 ${Number(a.push) || 0}／噓 ${Number(a.boo) || 0}</span></div></div>`;
   }).join("");
 }
 
@@ -3202,13 +3056,8 @@ function renderSocial(){
   if (state.tab !== "social") return;
   const el = document.getElementById("main");
   if (!el) return;
-  socialSyncDiag();
   const j = SOCIAL.date ? SOCIAL.cache[SOCIAL.date] : null;
-  const llm = (j && j.llm) || {};
-  let h = `<div class="mcard" style="font-size:.84rem">AI 研判，未經回測，非保證。聲量、態度標籤與買賣建議皆由規則與 AI 判讀產生，僅供參考。`
-    + `<div class="mut" style="font-size:.74rem;margin-top:4px">判讀模型 ${esc(llm.model == null ? "—" : String(llm.model))}`
-    + ` · prompt 版本 ${esc(llm.prompt_ver == null ? "—" : String(llm.prompt_ver))}`
-    + ` · 標籤門檻：偏多比 ≥${Math.round(SOCIAL_BULL_TH * 100)}% 偏多、≤${Math.round(SOCIAL_BEAR_TH * 100)}% 偏空、判斷篇數 <${SOCIAL_RANK_MIN_N} 為樣本不足（未經回測）</div></div>`;
+  let h = `<div class="mcard" style="font-size:.84rem">只列被提到幾篇、收到多少推噓，純描述，非買賣訊號。</div>`;
   if (SOCIAL.loading){ el.innerHTML = h + `<div class="empty">載入中…</div>`; return; }
   if (SOCIAL.idxErr){ el.innerHTML = h + `<div class="empty">${esc(SOCIAL.idxErr)}</div>`; return; }
   if (!SOCIAL.days){ el.innerHTML = h + `<div class="empty">載入中…</div>`; return; }
@@ -3222,40 +3071,21 @@ function renderSocial(){
   if (!j){ el.innerHTML = h + `<div class="empty">載入中…</div>`; return; }
   h += socialStatusHtml(j);
   if (!(Number(j.articles_n) > 0)){ el.innerHTML = h + socialEmptyHtml(j); return; }
-  const rows = socialRankRows(socialSortRows(j.stocks, SOCIAL.sort, llm), SOCIAL.rank);
-  const rk = (m, t) => `<span class="soc-chip${SOCIAL.rank === m ? " active" : ""}" data-soc-rank="${m}">${t}</span>`;
-  h += `<div class="soc-row" style="margin:4px 0"><span class="soc-lbl">檢視</span>${rk("all", "全部")}${rk("bull", "偏多排行")}${rk("bear", "偏空排行")}</div>`;
-  if (SOCIAL.rank !== "all" && !rows.length){ el.innerHTML = h + `<div class="mcard"><div class="empty" style="padding:18px 10px">沒有判斷篇數達 ${SOCIAL_RANK_MIN_N} 篇的個股，無法排行。</div></div>`; return; }
+  const rows = socialSortRows(j.stocks, SOCIAL.sort);
   if (!rows.length){ el.innerHTML = h + `<div class="mcard"><div class="empty" style="padding:18px 10px">本日文章未命中任何股票代號或全名。</div></div>`; return; }
-  const th = (k, t) => SOCIAL.rank !== "all" ? `<th>${t}</th>`
-    : `<th class="soc-th${SOCIAL.sort === k ? " on" : ""}" data-soc-sort="${k}">${t}${SOCIAL.sort === k ? " ▼" : ""}</th>`;
-  const diagRows = SOCIAL.diag ? SOCIAL.diag.stocks : null;
+  const th = (k, t) => `<th class="soc-th${SOCIAL.sort === k ? " on" : ""}" data-soc-sort="${k}">${t}${SOCIAL.sort === k ? " ▼" : ""}</th>`;
   h += `<div class="mcard"><div class="soc-tblwrap"><table class="mtable soc-tbl"><thead><tr><th>代號</th><th style="text-align:left">股名</th>`
     + th("n", "篇數") + th("push", "推") + th("boo", "噓")
-    + `<th style="text-align:left">作者態度分布</th>` + th("ratio", "偏多比") + `<th>標籤</th><th>建議</th></tr></thead><tbody>`;
-  for (const { code, s, d } of rows){
-    const n = Math.max(1, d.pos + d.neu + d.neg + d.unk);
-    const tag = socialTag(d);
-    const hrow = diagRows && diagRows[code] && typeof diagRows[code] === "object" ? diagRows[code] : null;
-    const adv = socialAdvice(tag, hrow);
-    const seg = k => d[k] > 0 ? `<i class="soc-${k}" style="width:${(d[k] / n * 100).toFixed(1)}%"></i>` : "";
-    const tip = SOCIAL_SENT_KEYS.map(k => `${SOCIAL_SENT_LABEL[k]} ${d[k]}`).join("／");
-    const r = socialPosRatio(d);
+    + `</tr></thead><tbody>`;
+  for (const { code, s } of rows){
     const nm = s.name == null || s.name === "" ? code : String(s.name);
     const op = SOCIAL.open === code;
     h += `<tr><td><span class="soc-code" data-soc-code="${esc(code)}">${op ? "▾" : "▸"} ${esc(code)}</span><span class="soc-nm2">${esc(nm)}</span></td>`
-      + `<td style="text-align:left">${esc(nm)}</td><td>${Number(s.n) || 0}</td><td>${Number(s.push) || 0}</td><td>${Number(s.boo) || 0}</td>`
-      + `<td style="text-align:left"><span class="soc-bar" title="${esc(tip)}">${SOCIAL_SENT_KEYS.map(seg).join("")}</span></td>`
-      + `<td>${r == null ? "—" : Math.round(r * 100) + "%"}</td>`
-      + `<td><span class="soc-tag ${tag}">${SOCIAL_TAG_LABEL[tag]}</span></td>`
-      + `<td><span class="soc-tag ${adv}">${SOCIAL_ADV_LABEL[adv]}</span></td></tr>`;
-    if (op) h += `<tr><td colspan="9" style="text-align:left;white-space:normal">${socialAdviceHtml(j, code, s, d, tag, adv, hrow)}${socialArticlesHtml(j, code)}</td></tr>`;
+      + `<td style="text-align:left">${esc(nm)}</td><td>${Number(s.n) || 0}</td><td>${Number(s.push) || 0}</td><td>${Number(s.boo) || 0}</td></tr>`;
+    if (op) h += `<tr><td colspan="5" style="text-align:left;white-space:normal">${socialArticlesHtml(j, code)}</td></tr>`;
   }
   h += `</tbody></table></div>`
-    + `<div class="soc-legend">${SOCIAL_SENT_KEYS.map(k => `<span><i class="soc-sw soc-${k}"></i>${SOCIAL_SENT_LABEL[k]}</span>`).join("")}</div>`
-    + `<div class="insight-note">篇數＝提及該檔的篇數；推／噓＝那些篇的推噓數加總。偏多比＝偏多÷（偏多＋中性＋偏空），不含無法判斷，分母 0 顯「—」。`
-    + `建議採雙確認：社群偏多且千張大戶週增持 → 買進；社群偏空且大戶週減持 → 賣出；其餘觀望。點代號展開依據與參考價位。`
-    + `${SOCIAL.diagErr ? "<br>" + esc(SOCIAL.diagErr) : (SOCIAL.diag ? "" : "<br>籌碼資料載入中，建議暫以觀望顯示。")}</div></div>`;
+    + `<div class="insight-note">篇數＝提及該檔的篇數；推／噓＝那些篇的推噓數加總。點代號展開文章清單。</div></div>`;
   el.innerHTML = h;
 }
 
@@ -3263,8 +3093,6 @@ document.addEventListener("click", e => {
   if (state.tab !== "social") return;
   const c = e.target.closest && e.target.closest("[data-soc-code]");
   if (c){ const k = c.dataset.socCode; SOCIAL.open = SOCIAL.open === k ? null : k; renderSocial(); return; }
-  const rkEl = e.target.closest && e.target.closest("[data-soc-rank]");
-  if (rkEl){ const m = rkEl.dataset.socRank; SOCIAL.rank = (m === "bull" || m === "bear") ? m : "all"; SOCIAL.open = null; renderSocial(); return; }
   const s = e.target.closest && e.target.closest("[data-soc-sort]");
   if (s){ SOCIAL.sort = SOCIAL_SORT_KEYS.includes(s.dataset.socSort) ? s.dataset.socSort : "n"; renderSocial(); }
 });
@@ -7096,7 +6924,7 @@ function ensureDiag(){
   state.diagLoading = true;
   loadJSON("data/diag/diag.json")
     .then(j=>{ state.diag = j; }).catch(e=>{ state.diagErr = e; })
-    .finally(()=>{ state.diagLoading = false; if (["diag","chipradar","social","pick2"].includes(state.tab)) render(); });
+    .finally(()=>{ state.diagLoading = false; if (["diag","chipradar","pick2"].includes(state.tab)) render(); });
 }
 function ensureScreen(){
   if (state.screen || state.screenErr || state.screenLoading) return;

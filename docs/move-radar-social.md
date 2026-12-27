@@ -1,5 +1,8 @@
 # 籌碼雷達、社群聲量搬到盤後分析 — 驗收條件
 
+> **2026-12-27 使用者裁決**：社群聲量撤下多空標籤、排行、買賣建議與參考價位，只留篇數與推噓（`taiwan-stock-news/docs/social-display.md` §1c）。
+> 下文關於這些項目的驗收條件與量測是搬家當時的紀錄，不再適用。
+
 **寫於** 2026-09-28，動手前定稿。**使用者裁決（2026-09-28，主對話直接選定）**：
 「籌碼雷達」（原 taiwan-flows `radar` tab）與「社群聲量」（原 taiwan-stock-news `social` tab）**搬到 postmkt**；
 **原站兩個 tab 直接移除，不留搬遷提示**。「市場情緒」tab 也改放 postmkt，另批處理（見 `docs/sentiment-tab.md`，本批不做）。
