@@ -147,7 +147,7 @@
   - hash：`rcls`（`exchange`｜`chain`）／`rinv`（`total`｜`foreign`｜`trust`｜`dealer`）只在 chipradar，產業下拉
     不進 hash；`sd`（YYYY-MM-DD，須在非 fixture 日期清單內）只在 social。
   - CSS `.cr-*`／`.soc-*`。手機 ≤480px 藏次要欄、關鍵欄全留（大戶表外資／投信改名稱下方小字 `.cr-nw`；
-    社群表股名併入代號欄 `.soc-nm2`）；
+    社群表股名併入代號欄 `.soc-nm2`）。
   - 測試 `tests/test_chipradar.mjs`、`tests/test_social_display.py`、`tests/test_frontend_moved.py`。
 - **市場情緒 `sentiment`**（規格正本 `taiwan-flows/docs/sentiment-tab.md` §3，硬約束 M4–M7）：grep
   `// ================= 市場情緒 tab`；`sentRender()`／`sentEnsure()`；純函式 `sent-pure:begin`～`end`。
@@ -268,13 +268,12 @@ commit／push 與失敗告警在 `.github/actions/` composite。
 
 | 功能 | 裁定 | 文件 |
 |---|---|---|
-| 籌碼雷達 | 2026-09-28 | `taiwan-flows/docs/radar-tab.md` |
 | 選股二多空總分（預設排序） | 2026-10-18 | `docs/pick2-score.md` |
 | 選股二追蹤名單（含 Worker LINE 推播） | 2026-10-19 | `docs/pick2-score.md` §7 |
 | 月營收 Beat／Miss 分類 | 2026-11-12；2026-11-13 回測實跑後裁定標示不動、門檻維持 15／25；2026-12-10 月初初版（提早時點無回測）標示不變 | `docs/revenue-beatmiss.md`（§8）、`docs/revenue-backtest.md` |
 | 市場總覽類股／個股交集排序（兩側）與我的持股對照 | 2026-11-12、11-13 | `docs/market-overview.md` |
 
-市場情緒與社群聲量為純描述（各有免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。
+市場情緒、籌碼雷達與社群聲量為純描述（各有免責句，見該 tab）；盤勢綜合研判與晨報卡標「AI 研判」。
 
 ## 跨 repo 依賴
 
